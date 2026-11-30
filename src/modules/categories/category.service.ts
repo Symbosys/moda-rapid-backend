@@ -103,6 +103,6 @@ export class CategoryService {
 
   async getQuickCategories(): Promise<CategoryModel[]> {
     const all = await this.getAllCategories();
-    return all.slice(0, 6);
+    return all.slice(0, 10);
   }
 }
