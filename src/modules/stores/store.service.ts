@@ -1,6 +1,6 @@
+import { NotFoundError } from '../../common/errors/app-error';
 import { StoreRepository } from './store.repository';
 import { NearbyStoresQueryInput } from './store.validator';
-import { NotFoundError } from '../../common/errors/app-error';
 
 export interface NearbyShopModel {
   id: string;
@@ -152,10 +152,11 @@ export class StoreService {
       });
 
       if (stores.length === 0) {
-        let fallbacks = this.fallbackStores();
         if (query.type === 'brand') {
-          fallbacks = fallbacks.filter((s) => s.isBrandStore);
-        } else if (query.type === 'boutique') {
+          return [];
+        }
+        let fallbacks = this.fallbackStores();
+        if (query.type === 'boutique') {
           fallbacks = fallbacks.filter((s) => !s.isBrandStore);
         }
         if (query.brandName) {
@@ -184,10 +185,11 @@ export class StoreService {
         };
       });
     } catch {
-      let fallbacks = this.fallbackStores();
       if (query.type === 'brand') {
-        fallbacks = fallbacks.filter((s) => s.isBrandStore);
-      } else if (query.type === 'boutique') {
+        return [];
+      }
+      let fallbacks = this.fallbackStores();
+      if (query.type === 'boutique') {
         fallbacks = fallbacks.filter((s) => !s.isBrandStore);
       }
       return fallbacks;
