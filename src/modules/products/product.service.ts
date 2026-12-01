@@ -55,125 +55,37 @@ export class ProductService {
     };
   }
 
-  private fallbackProducts(): ProductClientModel[] {
-    return [
-      {
-        id: 'p1',
-        name: 'Slim Fit Cotton Casual Shirt',
-        brand: 'Roadster',
-        sellingPrice: 899,
-        originalPrice: 1599,
-        discountPercent: 44,
-        imageUrl: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c',
-        shopId: 's1',
-        shopName: 'Style Studio',
-        rating: 4.8,
-        reviewCount: 320,
-        availableSizes: ['S', 'M', 'L', 'XL'],
-        availableColors: ['Navy Blue', 'Olive Green', 'White'],
-        deliveryEta: '20 mins',
-        isExpressDelivery: true,
-        isWishlisted: false,
-        isInStock: true,
-        categoryId: 'cat_men_shirts',
-      },
-      {
-        id: 'p2',
-        name: 'Floral Print A-Line Festive Kurti',
-        brand: 'Biba',
-        sellingPrice: 1299,
-        originalPrice: 2499,
-        discountPercent: 48,
-        imageUrl: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b',
-        shopId: 's1',
-        shopName: 'Style Studio',
-        rating: 4.9,
-        reviewCount: 410,
-        availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-        availableColors: ['Pink', 'Maroon', 'Teal'],
-        deliveryEta: '25 mins',
-        isExpressDelivery: true,
-        isWishlisted: true,
-        isInStock: true,
-        categoryId: 'cat_women_kurtas',
-      },
-      {
-        id: 'p3',
-        name: 'Vintage Distressed Denim Jacket',
-        brand: 'Levis',
-        sellingPrice: 2499,
-        originalPrice: 4299,
-        discountPercent: 42,
-        imageUrl: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0',
-        shopId: 's2',
-        shopName: 'Fashion Hub',
-        rating: 4.7,
-        reviewCount: 190,
-        availableSizes: ['M', 'L', 'XL'],
-        availableColors: ['Washed Blue', 'Dark Indigo'],
-        deliveryEta: '30 mins',
-        isExpressDelivery: true,
-        isWishlisted: false,
-        isInStock: true,
-        categoryId: 'cat_men_jackets',
-      },
-      {
-        id: 'p4',
-        name: 'Premium Leather Low-Top Sneakers',
-        brand: 'Puma',
-        sellingPrice: 1899,
-        originalPrice: 3499,
-        discountPercent: 45,
-        imageUrl: 'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77',
-        shopId: 's2',
-        shopName: 'Fashion Hub',
-        rating: 4.6,
-        reviewCount: 154,
-        availableSizes: ['UK 7', 'UK 8', 'UK 9', 'UK 10'],
-        availableColors: ['Triple White', 'Black Gold'],
-        deliveryEta: '25 mins',
-        isExpressDelivery: true,
-        isWishlisted: false,
-        isInStock: true,
-        categoryId: 'cat_footwear',
-      },
-    ];
-  }
-
   async getProducts(query: Partial<ProductQueryInput> = {}): Promise<ProductClientModel[]> {
     try {
       const where: Record<string, unknown> = {};
-      if (query.categoryId) where.categoryId = query.categoryId;
+      if (query.categoryId && !['all', 'offers'].includes(query.categoryId.trim().toLowerCase())) {
+        const cat = query.categoryId.trim();
+        where.OR = [
+          { categoryId: cat },
+          { category: { slug: { equals: cat, mode: 'insensitive' } } },
+          { category: { name: { equals: cat, mode: 'insensitive' } } },
+        ];
+      }
       if (query.storeId) where.storeId = query.storeId;
-      if (query.brand) where.brand = query.brand;
+      if (query.brand) {
+        where.brand = { equals: query.brand.trim(), mode: 'insensitive' };
+      }
 
       const skip = ((query.page || 1) - 1) * (query.limit || 20);
       const dbProducts = await this.productRepo.findMany(where, skip, query.limit || 20);
 
-      if (dbProducts.length === 0) {
-        return this.fallbackProducts();
-      }
-
       return dbProducts.map((p) => this.mapToClientModel(p));
     } catch {
-      return this.fallbackProducts();
+      return [];
     }
   }
 
   async getProductById(id: string): Promise<ProductClientModel> {
-    try {
-      const p = await this.productRepo.findById(id);
-      if (!p) {
-        const fallback = this.fallbackProducts().find((item) => item.id === id);
-        if (!fallback) throw new NotFoundError('Product not found');
-        return fallback;
-      }
-      return this.mapToClientModel(p);
-    } catch {
-      const fallback = this.fallbackProducts().find((item) => item.id === id);
-      if (!fallback) throw new NotFoundError('Product not found');
-      return fallback;
+    const p = await this.productRepo.findById(id);
+    if (!p) {
+      throw new NotFoundError('Product not found');
     }
+    return this.mapToClientModel(p);
   }
 
   async getSimilarProducts(id: string): Promise<ProductClientModel[]> {
@@ -181,13 +93,11 @@ export class ProductService {
       const current = await this.getProductById(id);
       if (current.categoryId) {
         const list = await this.productRepo.findSimilar(current.categoryId, id);
-        if (list.length > 0) {
-          return list.map((p) => this.mapToClientModel(p));
-        }
+        return list.map((p) => this.mapToClientModel(p));
       }
-      return this.fallbackProducts().filter((p) => p.id !== id);
+      return [];
     } catch {
-      return this.fallbackProducts().filter((p) => p.id !== id);
+      return [];
     }
   }
 
