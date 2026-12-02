@@ -36,139 +36,30 @@ export class StoreService {
     return Number((R * c).toFixed(1));
   }
 
-  private fallbackStores(): NearbyShopModel[] {
-    return [
-      {
-        id: 's1',
-        name: 'StyleHub',
-        imageUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8',
-        distance: '1.2 km',
-        estimatedDeliveryTime: '20-30 min',
-        rating: 4.5,
-        productCount: 1420,
-        isOpen: true,
-        categories: ['Men', 'Women', 'Festive', 'Denim'],
-        isBrandStore: false,
-        tag: 'EXCLUSIVE BOUTIQUE',
-        offerText: 'Up to 50% OFF',
-      },
-      {
-        id: 's2',
-        name: 'UrbanWear',
-        imageUrl: 'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04',
-        distance: '1.8 km',
-        estimatedDeliveryTime: '25-30 min',
-        rating: 4.4,
-        productCount: 856,
-        isOpen: true,
-        categories: ['Ethnic', 'Casual', 'Accessories'],
-        isBrandStore: false,
-        offerText: 'Up to 40% OFF',
-      },
-      {
-        id: 's3',
-        name: 'The Cloth Co.',
-        imageUrl: 'https://images.unsplash.com/photo-1472851294608-062f824d29cc',
-        distance: '2.4 km',
-        estimatedDeliveryTime: '28-35 min',
-        rating: 4.7,
-        productCount: 620,
-        isOpen: true,
-        categories: ['Western', 'Premium', 'Streetwear'],
-        isBrandStore: false,
-        offerText: 'Flat 30% OFF',
-      },
-      {
-        id: 'brand_nike',
-        name: 'Nike Flagship Outlet',
-        imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff',
-        distance: '1.5 km',
-        estimatedDeliveryTime: '25-30 min',
-        rating: 4.9,
-        productCount: 420,
-        isOpen: true,
-        categories: ['Sportswear', 'Sneakers', 'Running'],
-        isBrandStore: true,
-        brandName: 'Nike',
-        tag: 'VERIFIED OUTLET • 30 MIN',
-        offerText: 'UP TO 40% OFF',
-      },
-      {
-        id: 'brand_adidas',
-        name: 'adidas Originals Store',
-        imageUrl: 'https://images.unsplash.com/photo-1518002171953-a080ee817e1f',
-        distance: '1.9 km',
-        estimatedDeliveryTime: '20-25 min',
-        rating: 4.8,
-        productCount: 380,
-        isOpen: true,
-        categories: ['Originals', 'Footwear', 'Tracksuits'],
-        isBrandStore: true,
-        brandName: 'adidas',
-        tag: 'ORIGINALS • 25 MIN',
-        offerText: 'FLAT 35% OFF',
-      },
-      {
-        id: 'brand_zara',
-        name: 'Zara Studio',
-        imageUrl: 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b',
-        distance: '2.2 km',
-        estimatedDeliveryTime: '25-30 min',
-        rating: 4.9,
-        productCount: 510,
-        isOpen: true,
-        categories: ['Western', 'Dresses', 'Suits'],
-        isBrandStore: true,
-        brandName: 'Zara',
-        tag: 'STUDIO COLLECTION • 25 MIN',
-        offerText: 'UP TO 30% OFF',
-      },
-      {
-        id: 'brand_levis',
-        name: "Levi's 501 Original Store",
-        imageUrl: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0',
-        distance: '2.0 km',
-        estimatedDeliveryTime: '20-25 min',
-        rating: 4.8,
-        productCount: 290,
-        isOpen: true,
-        categories: ['Denim', 'Jackets', 'Jeans'],
-        isBrandStore: true,
-        brandName: "Levi's",
-        tag: 'ORIGINAL DENIM • 25 MIN',
-        offerText: 'UP TO 45% OFF',
-      },
-    ];
-  }
-
   async getNearbyStores(query: NearbyStoresQueryInput): Promise<NearbyShopModel[]> {
     try {
       const isBrandFilter =
         query.type === 'brand' ? true : query.type === 'boutique' ? false : undefined;
+      const categoryFilter = (query.categoryId || query.category)?.trim();
 
       const stores = await this.storeRepo.findAllActive({
         isBrandStore: isBrandFilter,
         brandName: query.brandName,
+        category: categoryFilter,
       });
-
-      if (stores.length === 0) {
-        if (query.type === 'brand') {
-          return [];
-        }
-        let fallbacks = this.fallbackStores();
-        if (query.type === 'boutique') {
-          fallbacks = fallbacks.filter((s) => !s.isBrandStore);
-        }
-        if (query.brandName) {
-          fallbacks = fallbacks.filter(
-            (s) => s.brandName?.toLowerCase() === query.brandName?.toLowerCase()
-          );
-        }
-        return fallbacks;
-      }
 
       return stores.map((s) => {
         const distKm = this.calculateDistance(query.lat, query.lng, s.latitude, s.longitude);
+        const categorySet = new Set<string>();
+        for (const prod of s.products) {
+          if (prod.category.parent?.name) {
+            categorySet.add(prod.category.parent.name);
+          }
+          if (prod.category.name) {
+            categorySet.add(prod.category.name);
+          }
+        }
+
         return {
           id: s.id,
           name: s.name,
@@ -176,23 +67,16 @@ export class StoreService {
           distance: `${distKm} km`,
           estimatedDeliveryTime: s.estimatedDeliveryTime,
           rating: s.rating,
-          productCount: s.reviewCount,
+          productCount: s.products.length,
           isOpen: s.isOpen,
-          categories: ['Men', 'Women', 'Casual', 'Ethnic'],
+          categories: Array.from(categorySet),
           isBrandStore: s.isBrandStore,
           brandName: s.brandName || undefined,
           tag: s.isBrandStore ? 'VERIFIED OUTLET • 30 MIN' : 'LOCAL BOUTIQUE',
         };
       });
     } catch {
-      if (query.type === 'brand') {
-        return [];
-      }
-      let fallbacks = this.fallbackStores();
-      if (query.type === 'boutique') {
-        fallbacks = fallbacks.filter((s) => !s.isBrandStore);
-      }
-      return fallbacks;
+      return [];
     }
   }
 
@@ -206,18 +90,10 @@ export class StoreService {
   }
 
   async getStoreById(storeId: string) {
-    try {
-      const store = await this.storeRepo.findById(storeId);
-      if (!store) {
-        const fallback = this.fallbackStores().find((s) => s.id === storeId);
-        if (!fallback) throw new NotFoundError('Store not found');
-        return fallback;
-      }
-      return store;
-    } catch {
-      const fallback = this.fallbackStores().find((s) => s.id === storeId);
-      if (!fallback) throw new NotFoundError('Store not found');
-      return fallback;
+    const store = await this.storeRepo.findById(storeId);
+    if (!store) {
+      throw new NotFoundError('Store not found');
     }
+    return store;
   }
 }

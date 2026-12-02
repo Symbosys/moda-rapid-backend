@@ -14,6 +14,8 @@ export class StoreController {
       radius: number;
       type: 'all' | 'boutique' | 'brand';
       brandName?: string;
+      categoryId?: string;
+      category?: string;
     };
     const stores = await this.storeService.getNearbyStores(query);
 
