@@ -1,22 +1,28 @@
 import { z } from 'zod';
 
 export const SubmitVendorKycSchema = z.object({
-  storeId: z.string().min(1, 'Store ID is required'),
-  gstinNumber: z.string().min(15, 'GSTIN must be 15 characters').max(15),
-  gstCertificateUrl: z.string().url('GST Certificate document URL is required'),
-  panNumber: z.string().min(10, 'PAN must be 10 characters').max(10),
-  panDocumentUrl: z.string().url('PAN document URL is required'),
-  tradeLicenseUrl: z.string().url().optional(),
-  aadhaarNumber: z.string().min(12, 'Aadhaar must be 12 digits').max(12),
+  storeId: z.string().optional(),
+  aadhaarNumber: z.string().regex(/^\d{12}$/, 'Aadhaar must be 12 digits'),
   aadhaarFrontUrl: z.string().url('Aadhaar front photo URL is required'),
   aadhaarBackUrl: z.string().url('Aadhaar back photo URL is required'),
-  bankAccountNumber: z.string().min(9).max(18),
-  bankIfscCode: z.string().min(11).max(11),
-  bankBeneficiaryName: z.string().min(2).max(100),
-  cancelledChequeUrl: z.string().url('Cancelled cheque/passbook copy URL is required'),
-  storeFrontPhotoUrl: z.string().url('Physical storefront with signboard photo is required'),
-  storeInsidePhotoUrl: z.string().url('Store interior stock photo is required'),
+  panNumber: z
+    .string()
+    .transform((v) => v.trim().toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Valid 10-character PAN is required')),
+  panDocumentUrl: z.string().url('PAN document URL is required'),
+  gstinNumber: z.string().min(15).max(15).optional(),
+  gstCertificateUrl: z.string().url().optional(),
+  tradeLicenseUrl: z.string().url().optional(),
+  cancelledChequeUrl: z.string().url().optional(),
+  storeFrontPhotoUrl: z.string().url().optional(),
+  storeInsidePhotoUrl: z.string().url().optional(),
   brandAuthorizationUrl: z.string().url().optional(),
+  signatureUrl: z.string().url().optional(),
+  // Optional inline bank details (if not already added via /v1/vendor/bank)
+  bankAccountNumber: z.string().min(9).max(18).optional(),
+  bankIfscCode: z.string().min(11).max(11).optional(),
+  bankBeneficiaryName: z.string().min(2).max(100).optional(),
+  bankName: z.string().min(2).max(120).optional(),
 });
 
 export const UpdateKycStatusSchema = z.object({

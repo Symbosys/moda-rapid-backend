@@ -1,0 +1,18 @@
+{
+  "769f73e9-40b8-4f79-8b29-560d1a31bec5": {
+    "id": "f11766f4-6fb7-4c42-9533-b1969fc997f9",
+    "vendorId": "769f73e9-40b8-4f79-8b29-560d1a31bec5",
+    "storeId": "579f0732-3771-44e5-bb46-a47a28580f2c",
+    "aadhaarNumber": "123456789012",
+    "aadhaarFrontUrl": "https://example.com/aadhaar-front.jpg",
+    "aadhaarBackUrl": "https://example.com/aadhaar-back.jpg",
+    "panNumber": "ABCDE1234F",
+    "panDocumentUrl": "https://example.com/pan.jpg",
+    "gstinNumber": "20ABCDE1234F1Z5",
+    "gstCertificateUrl": "https://example.com/gst.jpg",
+    "status": "VERIFIED",
+    "rejectionReason": null,
+    "createdAt": "2026-12-04T05:59:11.903Z",
+    "updatedAt": "2026-12-04T05:59:11.941Z"
+  }
+}

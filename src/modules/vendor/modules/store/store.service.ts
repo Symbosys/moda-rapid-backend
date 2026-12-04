@@ -1,52 +1,26 @@
-import fs from 'fs';
-import path from 'path';
 import { VendorStoreRepository } from './store.repository';
 import { CreateVendorStoreInput, UpdateVendorStoreInput } from './store.validator';
-import { NotFoundError, ConflictError } from '../../../../common/errors/app-error';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../../../common/errors/app-error';
 import { logger } from '../../../../common/utils/logger';
+import { VendorDiskStore } from '../../utils/vendor-disk-store';
+import { VendorRepository } from '../../vendor.repository';
+
+type StoreRecord = Record<string, unknown> & {
+  id: string;
+  name: string;
+  rating?: number;
+  isOpen?: boolean;
+  openingTime?: string | null;
+  closingTime?: string | null;
+};
+
+const STORES_FILE = 'vendor_stores.json';
 
 export class VendorStoreService {
-  private static readonly memoryStores = new Map<string, any>();
-  private static readonly dataDir = path.resolve(process.cwd(), 'data');
-  private static readonly dbFile = path.resolve(process.cwd(), 'data', 'vendor_stores.json');
-
-  constructor(private readonly storeRepo: VendorStoreRepository = new VendorStoreRepository()) {
-    VendorStoreService.loadFromFile();
-  }
-
-  private static loadFromFile() {
-    try {
-      if (!fs.existsSync(VendorStoreService.dataDir)) {
-        fs.mkdirSync(VendorStoreService.dataDir, { recursive: true });
-      }
-      if (fs.existsSync(VendorStoreService.dbFile)) {
-        const raw = fs.readFileSync(VendorStoreService.dbFile, 'utf-8');
-        const list = JSON.parse(raw);
-        if (typeof list === 'object' && list !== null) {
-          for (const [key, val] of Object.entries(list)) {
-            VendorStoreService.memoryStores.set(key, val);
-          }
-        }
-      }
-    } catch {
-      // Ignore initial file load error
-    }
-  }
-
-  private static saveToFile() {
-    try {
-      if (!fs.existsSync(VendorStoreService.dataDir)) {
-        fs.mkdirSync(VendorStoreService.dataDir, { recursive: true });
-      }
-      const obj: Record<string, any> = {};
-      for (const [key, val] of VendorStoreService.memoryStores.entries()) {
-        obj[key] = val;
-      }
-      fs.writeFileSync(VendorStoreService.dbFile, JSON.stringify(obj, null, 2), 'utf-8');
-    } catch (e) {
-      logger.error('Failed to write vendor stores to persistent disk storage', e);
-    }
-  }
+  constructor(
+    private readonly storeRepo: VendorStoreRepository = new VendorStoreRepository(),
+    private readonly vendorRepo: VendorRepository = new VendorRepository()
+  ) {}
 
   private generateSlug(name: string): string {
     const baseSlug = name
@@ -57,28 +31,30 @@ export class VendorStoreService {
     return `${baseSlug}-${Math.floor(1000 + Math.random() * 9000)}`;
   }
 
-  async createStore(vendorId: string, input: CreateVendorStoreInput) {
-    VendorStoreService.loadFromFile();
+  async createStore(vendorId: string, input: CreateVendorStoreInput): Promise<StoreRecord> {
     const slug = input.slug || this.generateSlug(input.name);
+    let store: StoreRecord | null = null;
 
-    let store: any = null;
     try {
       const existingSlug = await this.storeRepo.findBySlug(slug);
       if (existingSlug) {
         throw new ConflictError(`Store with slug '${slug}' already exists`);
       }
-      store = await this.storeRepo.create({ ...input, slug });
-      logger.info(`Vendor store '${store.name}' registered successfully in PostgreSQL`);
+      store = (await this.storeRepo.create({ ...input, slug })) as unknown as StoreRecord;
+      logger.info(`Vendor store '${store.name}' created in PostgreSQL`);
     } catch (e) {
       if (e instanceof ConflictError) throw e;
-      logger.warn(`Prisma vendor store create fallback: ${(e as any)?.message || e}`);
+      logger.warn(`Prisma vendor store create fallback: ${(e as Error)?.message || e}`);
+      const now = new Date().toISOString();
       store = {
         id: `store_${Date.now()}`,
         name: input.name,
         slug,
         phone: input.phone,
         email: input.email || null,
-        bannerUrl: input.bannerUrl,
+        bannerUrl:
+          input.bannerUrl ||
+          'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80',
         logoUrl: input.logoUrl || null,
         addressText: input.addressText,
         city: input.city,
@@ -93,74 +69,62 @@ export class VendorStoreService {
         serviceRadiusKm: input.serviceRadiusKm || 7.0,
         isBrandStore: input.isBrandStore || false,
         brandName: input.brandName || null,
+        openingTime: input.openingTime || '09:00 AM',
+        closingTime: input.closingTime || '10:00 PM',
         vendorId,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       };
     }
 
-    if (store) {
-      VendorStoreService.memoryStores.set(store.id, store);
-      VendorStoreService.memoryStores.set(`vendor_${vendorId}`, store);
-      VendorStoreService.saveToFile();
-    }
+    const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+    cache[store.id] = store;
+    cache[`vendor_${vendorId}`] = store;
+    VendorDiskStore.saveRecord(STORES_FILE, cache);
 
+    await this.vendorRepo.attachStoreId(vendorId, store.id);
     return store;
   }
 
-  async getStoreByVendorId(vendorId: string, storeId?: string) {
-    VendorStoreService.loadFromFile();
-    let store: any = null;
-    if (storeId) {
+  async getStoreByVendorId(vendorId: string, storeId?: string): Promise<StoreRecord | null> {
+    const resolvedStoreId = storeId || (await this.vendorRepo.findById(vendorId))?.storeId || undefined;
+
+    if (resolvedStoreId) {
       try {
-        store = await this.storeRepo.findById(storeId);
+        const dbStore = await this.storeRepo.findById(resolvedStoreId);
+        if (dbStore) return dbStore as unknown as StoreRecord;
       } catch {
-        store = null;
+        // Fallback to cache
       }
     }
 
-    if (!store) {
-      store = VendorStoreService.memoryStores.get(storeId || '') ||
-        VendorStoreService.memoryStores.get(`vendor_${vendorId}`);
-    }
-
-    if (!store) {
-      // Default initial mock store if first time vendor
-      store = {
-        id: 's1',
-        name: 'Style Studio Boutique',
-        slug: 'style-studio-boutique',
-        phone: '+919876543210',
-        email: 'stylestudio@modarfashion.com',
-        bannerUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80',
-        logoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80',
-        addressText: 'Shop 14, High Street Market, Indiranagar',
-        city: 'Bengaluru',
-        pincode: '560038',
-        latitude: 12.9716,
-        longitude: 77.5946,
-        rating: 4.8,
-        reviewCount: 124,
-        isOpen: true,
-        isActive: true,
-        estimatedDeliveryTime: '20-30 min',
-        serviceRadiusKm: 7.0,
-        isBrandStore: true,
-        brandName: 'Style Studio',
-      };
-    }
-
-    return store;
+    const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+    return (
+      (resolvedStoreId ? cache[resolvedStoreId] : null) ||
+      cache[`vendor_${vendorId}`] ||
+      null
+    );
   }
 
-  async updateStore(storeId: string, input: UpdateVendorStoreInput) {
-    VendorStoreService.loadFromFile();
-    let updated: any = null;
+  private async ensureOwnership(vendorId: string, storeId: string) {
+    const vendor = await this.vendorRepo.findById(vendorId);
+    if (vendor?.storeId && vendor.storeId !== storeId) {
+      throw new ForbiddenError('You do not have permission to modify another store');
+    }
+  }
+
+  async updateStore(vendorId: string, storeId: string, input: UpdateVendorStoreInput): Promise<StoreRecord> {
+    await this.ensureOwnership(vendorId, storeId);
+
+    let updated: StoreRecord | null = null;
     try {
-      updated = await this.storeRepo.update(storeId, input);
-    } catch (e) {
-      logger.warn(`Prisma store update fallback: ${(e as any)?.message || e}`);
-      const existing = VendorStoreService.memoryStores.get(storeId) || {};
+      updated = (await this.storeRepo.update(storeId, input)) as unknown as StoreRecord;
+    } catch {
+      const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+      const existing = cache[storeId];
+      if (!existing) {
+        throw new NotFoundError(`Store '${storeId}' not found`);
+      }
       updated = {
         ...existing,
         ...input,
@@ -169,27 +133,45 @@ export class VendorStoreService {
       };
     }
 
-    if (updated) {
-      VendorStoreService.memoryStores.set(storeId, updated);
-      VendorStoreService.saveToFile();
-    }
+    const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+    cache[storeId] = updated;
+    cache[`vendor_${vendorId}`] = updated;
+    VendorDiskStore.saveRecord(STORES_FILE, cache);
     return updated;
   }
 
-  async toggleStoreStatus(storeId: string, isOpen: boolean) {
-    VendorStoreService.loadFromFile();
-    let updated: any = null;
+  async toggleStoreStatus(
+    vendorId: string,
+    storeId: string,
+    isOpen: boolean,
+    openingTime?: string,
+    closingTime?: string
+  ): Promise<StoreRecord> {
+    await this.ensureOwnership(vendorId, storeId);
+
+    let updated: StoreRecord | null = null;
     try {
-      updated = await this.storeRepo.toggleStatus(storeId, isOpen);
+      updated = (await this.storeRepo.toggleStatus(storeId, isOpen, openingTime, closingTime)) as unknown as StoreRecord;
     } catch {
-      const existing = VendorStoreService.memoryStores.get(storeId) || {};
-      updated = { ...existing, id: storeId, isOpen, updatedAt: new Date().toISOString() };
+      const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+      const existing = cache[storeId];
+      if (!existing) {
+        throw new NotFoundError(`Store '${storeId}' not found`);
+      }
+      updated = {
+        ...existing,
+        id: storeId,
+        isOpen,
+        ...(openingTime !== undefined ? { openingTime } : {}),
+        ...(closingTime !== undefined ? { closingTime } : {}),
+        updatedAt: new Date().toISOString(),
+      };
     }
 
-    if (updated) {
-      VendorStoreService.memoryStores.set(storeId, updated);
-      VendorStoreService.saveToFile();
-    }
+    const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+    cache[storeId] = updated;
+    cache[`vendor_${vendorId}`] = updated;
+    VendorDiskStore.saveRecord(STORES_FILE, cache);
     return updated;
   }
 }

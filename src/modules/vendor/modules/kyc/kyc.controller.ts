@@ -7,21 +7,23 @@ export class VendorKycController {
   constructor(private readonly kycService: VendorKycService = new VendorKycService()) {}
 
   submitKyc = async (req: Request, res: Response): Promise<void> => {
-    const vendorId = req.user?.userId || 'usr_vendor_default';
-    const result = await this.kycService.submitKyc(vendorId, req.body);
-    ApiResponse.success(res, result, 'KYC documents submitted and verified successfully', HttpStatus.OK);
+    const result = await this.kycService.submitKyc(req.user!.userId, req.body);
+    ApiResponse.success(
+      res,
+      result,
+      'KYC documents submitted for verification successfully',
+      HttpStatus.OK
+    );
   };
 
   getKycStatus = async (req: Request, res: Response): Promise<void> => {
-    const vendorId = req.user?.userId || 'usr_vendor_default';
     const storeId = req.query.storeId as string | undefined;
-    const result = await this.kycService.getKycStatus(vendorId, storeId);
+    const result = await this.kycService.getKycStatus(req.user!.userId, storeId);
     ApiResponse.success(res, result, 'KYC status retrieved successfully', HttpStatus.OK);
   };
 
   updateKycStatus = async (req: Request, res: Response): Promise<void> => {
-    const storeId = req.params.storeId;
-    const result = await this.kycService.updateKycStatus(storeId, req.body);
+    const result = await this.kycService.updateKycStatus(req.params.storeId, req.body);
     ApiResponse.success(res, result, 'KYC status updated successfully', HttpStatus.OK);
   };
 }

@@ -1,4 +1,5 @@
 import express, { Application, Request, Response } from 'express';
+import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -12,7 +13,7 @@ export function createApp(): Application {
   const app = express();
 
   // Security & Request Parsing Middlewares
-  app.use(helmet());
+  app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(
     cors({
       origin: '*',
@@ -22,6 +23,7 @@ export function createApp(): Application {
   );
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
   // HTTP Request Logging
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));

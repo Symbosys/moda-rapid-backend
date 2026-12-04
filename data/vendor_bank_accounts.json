@@ -1,0 +1,20 @@
+{
+  "769f73e9-40b8-4f79-8b29-560d1a31bec5": [
+    {
+      "id": "8e62caeb-773c-411d-91a0-0b3362dce729",
+      "vendorId": "769f73e9-40b8-4f79-8b29-560d1a31bec5",
+      "accountHolderName": "Vikram Sharma",
+      "bankName": "HDFC Bank",
+      "accountNumber": "50100234567891",
+      "maskedAccountNumber": "•••• •••• 7891",
+      "ifscCode": "HDFC0001234",
+      "branchName": "Main Road Ranchi",
+      "accountType": "CURRENT",
+      "signatureUrl": null,
+      "isVerified": false,
+      "isPrimary": true,
+      "createdAt": "2026-12-04T05:59:10.054Z",
+      "updatedAt": "2026-12-04T05:59:10.054Z"
+    }
+  ]
+}

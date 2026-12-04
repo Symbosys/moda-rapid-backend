@@ -1,0 +1,171 @@
+enum VendorOnboardingStep {
+  OTP_VERIFIED
+  REGISTERED
+  BANK_ADDED
+  STORE_ADDED
+  KYC_SUBMITTED
+  COMPLETED
+}
+
+enum VendorKycStatus {
+  PENDING_SUBMISSION
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum VendorWalletTxnType {
+  EARNING
+  WITHDRAWAL
+  SETTLEMENT
+  REFUND
+}
+
+enum VendorWalletTxnStatus {
+  PENDING
+  COMPLETED
+  SETTLED
+  FAILED
+}
+
+model Vendor {
+  id                     String               @id @default(uuid())
+  phone                  String               @unique @db.VarChar(15)
+  fullName               String?              @db.VarChar(100)
+  email                  String?              @unique @db.VarChar(150)
+  alternatePhone         String?              @db.VarChar(15)
+  businessName           String?              @db.VarChar(150)
+  businessType           String               @default("PROPRIETORSHIP") @db.VarChar(50)
+  logoUrl                String?              @db.VarChar(500)
+  shopPhotoUrls          String[]             @default([])
+  onboardingStep         VendorOnboardingStep @default(OTP_VERIFIED)
+  approvalStatus         VendorKycStatus      @default(PENDING_SUBMISSION)
+  isActive               Boolean              @default(true)
+  isAudioOrderAlerts     Boolean              @default(true)
+  isAutoAcceptOrders     Boolean              @default(false)
+  isNotificationsEnabled Boolean              @default(true)
+  storeId                String?              @unique
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  store                  Store?               @relation(fields: [storeId], references: [id])
+  bankAccounts           VendorBankAccount[]
+  kyc                    VendorKyc?
+  wallet                 VendorWallet?
+  notifications          VendorNotification[]
+  otpSessions            VendorOtpSession[]
+
+  @@index([phone])
+  @@index([approvalStatus])
+}
+
+model VendorOtpSession {
+  id         String   @id @default(uuid())
+  phone      String   @db.VarChar(15)
+  otpHash    String   @db.VarChar(255)
+  attempts   Int      @default(0)
+  isVerified Boolean  @default(false)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  vendorId   String?
+  vendor     Vendor?  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([phone, isVerified])
+}
+
+model VendorBankAccount {
+  id                String   @id @default(uuid())
+  vendorId          String
+  accountHolderName String   @db.VarChar(120)
+  bankName          String   @db.VarChar(120)
+  accountNumber     String   @db.VarChar(30)
+  ifscCode          String   @db.VarChar(15)
+  branchName        String?  @db.VarChar(120)
+  accountType       String   @default("SAVINGS") @db.VarChar(30)
+  signatureUrl      String?  @db.VarChar(500)
+  isVerified        Boolean  @default(false)
+  isPrimary         Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  vendor            Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId])
+}
+
+model VendorKyc {
+  id                    String          @id @default(uuid())
+  vendorId              String          @unique
+  storeId               String?         @db.VarChar(100)
+  aadhaarNumber         String?         @db.VarChar(20)
+  aadhaarFrontUrl       String?         @db.VarChar(500)
+  aadhaarBackUrl        String?         @db.VarChar(500)
+  panNumber             String?         @db.VarChar(20)
+  panDocumentUrl        String?         @db.VarChar(500)
+  gstinNumber           String?         @db.VarChar(20)
+  gstCertificateUrl     String?         @db.VarChar(500)
+  tradeLicenseUrl       String?         @db.VarChar(500)
+  cancelledChequeUrl    String?         @db.VarChar(500)
+  storeFrontPhotoUrl    String?         @db.VarChar(500)
+  storeInsidePhotoUrl   String?         @db.VarChar(500)
+  brandAuthorizationUrl String?         @db.VarChar(500)
+  signatureUrl          String?         @db.VarChar(500)
+  status                VendorKycStatus @default(PENDING)
+  rejectionReason       String?         @db.VarChar(500)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  vendor                Vendor          @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+}
+
+model VendorWallet {
+  id                 String                    @id @default(uuid())
+  vendorId           String                    @unique
+  availableBalance   Decimal                   @default(0.00) @db.Decimal(12, 2)
+  pendingSettlements Decimal                   @default(0.00) @db.Decimal(12, 2)
+  totalSettled       Decimal                   @default(0.00) @db.Decimal(12, 2)
+  todayEarnings      Decimal                   @default(0.00) @db.Decimal(12, 2)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  vendor             Vendor                    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  transactions       VendorWalletTransaction[]
+}
+
+model VendorWalletTransaction {
+  id              String                @id @default(uuid())
+  walletId        String
+  vendorId        String
+  orderId         String?               @db.VarChar(100)
+  type            VendorWalletTxnType
+  status          VendorWalletTxnStatus @default(COMPLETED)
+  title           String                @db.VarChar(200)
+  subtitle        String?               @db.VarChar(300)
+  amount          Decimal               @db.Decimal(12, 2)
+  isCredit        Boolean
+  referenceNumber String?               @db.VarChar(100)
+  createdAt       DateTime              @default(now())
+
+  wallet          VendorWallet          @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, createdAt])
+  @@index([type])
+}
+
+model VendorNotification {
+  id        String   @id @default(uuid())
+  vendorId  String
+  title     String   @db.VarChar(200)
+  message   String   @db.VarChar(500)
+  type      String   @default("system") @db.VarChar(40)
+  orderId   String?  @db.VarChar(100)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, isRead])
+}

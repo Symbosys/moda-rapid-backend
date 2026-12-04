@@ -36,7 +36,7 @@ export class VendorProductRepository {
     });
   }
 
-  async create(data: CreateVendorProductInput) {
+  async create(data: CreateVendorProductInput & { storeId: string }) {
     const calculatedDiscount =
       data.discountPercent ??
       (data.originalPrice > data.sellingPrice

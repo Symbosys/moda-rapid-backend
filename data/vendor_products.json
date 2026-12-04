@@ -1,0 +1,49 @@
+{
+  "579f0732-3771-44e5-bb46-a47a28580f2c": [
+    {
+      "id": "9a6e318c-5d7a-4d2b-803a-b629025b3d80",
+      "storeId": "579f0732-3771-44e5-bb46-a47a28580f2c",
+      "categoryId": "a29bbc97-9d1d-425a-9030-6a3f81559137",
+      "name": "Royal Silk Kurta",
+      "brand": "Royal Heritage",
+      "description": null,
+      "sellingPrice": "1899",
+      "originalPrice": "2499",
+      "discountPercent": 24,
+      "imageUrl": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=80",
+      "galleryUrls": [],
+      "deliveryEta": "25 mins",
+      "isExpressDelivery": true,
+      "isActive": true,
+      "rating": 4.5,
+      "reviewCount": 0,
+      "createdAt": "2026-12-04T05:59:12.002Z",
+      "updatedAt": "2026-12-04T05:59:12.002Z",
+      "variants": [
+        {
+          "id": "d1744846-a7b6-4536-943c-b64861f7c857",
+          "productId": "9a6e318c-5d7a-4d2b-803a-b629025b3d80",
+          "size": "M",
+          "color": "Maroon",
+          "stockQuantity": 4,
+          "sku": "SKU-1796363951985-881",
+          "isActive": true,
+          "createdAt": "2026-12-04T05:59:12.002Z",
+          "updatedAt": "2026-12-04T05:59:12.002Z"
+        }
+      ],
+      "category": {
+        "id": "a29bbc97-9d1d-425a-9030-6a3f81559137",
+        "name": "Everyday Wear",
+        "slug": "demo-everyday-wear",
+        "icon": "shopping_bag",
+        "imageUrl": null,
+        "parentId": null,
+        "sortOrder": 0,
+        "isActive": true,
+        "createdAt": "2026-11-27T06:27:29.101Z",
+        "updatedAt": "2026-11-27T06:27:29.101Z"
+      }
+    }
+  ]
+}

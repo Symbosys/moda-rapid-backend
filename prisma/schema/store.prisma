@@ -19,12 +19,15 @@ model Store {
   serviceRadiusKm       Float    @default(7.0)
   isBrandStore          Boolean  @default(false)
   brandName             String?  @db.VarChar(100)
+  openingTime           String?  @default("09:00 AM") @db.VarChar(30)
+  closingTime           String?  @default("10:00 PM") @db.VarChar(30)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   products              Product[]
   orders                Order[]
   carts                 Cart[]
+  vendor                Vendor?
 
   @@index([latitude, longitude])
   @@index([isActive, isOpen])

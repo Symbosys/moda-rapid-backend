@@ -1,0 +1,22 @@
+{
+  "769f73e9-40b8-4f79-8b29-560d1a31bec5": {
+    "id": "769f73e9-40b8-4f79-8b29-560d1a31bec5",
+    "fullName": "Vikram Sharma",
+    "phone": "+919846359486",
+    "email": "vendor_1796363950004@modarappid.com",
+    "alternatePhone": null,
+    "businessName": "Royal Heritage Boutique",
+    "businessType": "PROPRIETORSHIP",
+    "logoUrl": null,
+    "shopPhotoUrls": [],
+    "onboardingStep": "COMPLETED",
+    "approvalStatus": "VERIFIED",
+    "isActive": true,
+    "isAudioOrderAlerts": true,
+    "isAutoAcceptOrders": true,
+    "isNotificationsEnabled": true,
+    "storeId": "579f0732-3771-44e5-bb46-a47a28580f2c",
+    "createdAt": "2026-12-04T05:59:09.921Z",
+    "updatedAt": "2026-12-04T05:59:12.282Z"
+  }
+}

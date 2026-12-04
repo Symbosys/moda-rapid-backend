@@ -6,6 +6,7 @@ import {
   UpdateVendorProductSchema,
   CreateProductVariantSchema,
   UpdateVariantStockSchema,
+  ToggleProductAvailabilitySchema,
   VendorProductQuerySchema,
 } from './product.validator';
 import { asyncHandler } from '../../../../common/utils/async-handler';
@@ -20,6 +21,11 @@ router.get('/', validateRequest({ query: VendorProductQuerySchema }), asyncHandl
 router.get('/:id', asyncHandler(controller.getProductById));
 router.post('/', validateRequest({ body: CreateVendorProductSchema }), asyncHandler(controller.createProduct));
 router.put('/:id', validateRequest({ body: UpdateVendorProductSchema }), asyncHandler(controller.updateProduct));
+router.patch(
+  '/:id/toggle-availability',
+  validateRequest({ body: ToggleProductAvailabilitySchema }),
+  asyncHandler(controller.toggleAvailability)
+);
 router.post('/:id/variants', validateRequest({ body: CreateProductVariantSchema }), asyncHandler(controller.addVariant));
 router.patch(
   '/:id/variants/:variantId/stock',

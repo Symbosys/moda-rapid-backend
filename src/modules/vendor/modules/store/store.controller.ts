@@ -7,28 +7,30 @@ export class VendorStoreController {
   constructor(private readonly storeService: VendorStoreService = new VendorStoreService()) {}
 
   createStore = async (req: Request, res: Response): Promise<void> => {
-    const vendorId = req.user?.userId || 'usr_vendor_default';
-    const store = await this.storeService.createStore(vendorId, req.body);
+    const store = await this.storeService.createStore(req.user!.userId, req.body);
     ApiResponse.success(res, store, 'Vendor store created successfully', HttpStatus.CREATED);
   };
 
   getMyStore = async (req: Request, res: Response): Promise<void> => {
-    const vendorId = req.user?.userId || 'usr_vendor_default';
     const storeId = (req.query.storeId as string) || undefined;
-    const store = await this.storeService.getStoreByVendorId(vendorId, storeId);
+    const store = await this.storeService.getStoreByVendorId(req.user!.userId, storeId);
     ApiResponse.success(res, store, 'Vendor store details fetched successfully', HttpStatus.OK);
   };
 
   updateStore = async (req: Request, res: Response): Promise<void> => {
-    const storeId = req.params.id;
-    const store = await this.storeService.updateStore(storeId, req.body);
+    const store = await this.storeService.updateStore(req.user!.userId, req.params.id, req.body);
     ApiResponse.success(res, store, 'Vendor store updated successfully', HttpStatus.OK);
   };
 
   toggleStoreStatus = async (req: Request, res: Response): Promise<void> => {
-    const storeId = req.params.id;
-    const { isOpen } = req.body;
-    const store = await this.storeService.toggleStoreStatus(storeId, isOpen);
+    const { isOpen, openingTime, closingTime } = req.body;
+    const store = await this.storeService.toggleStoreStatus(
+      req.user!.userId,
+      req.params.id,
+      isOpen,
+      openingTime,
+      closingTime
+    );
     ApiResponse.success(
       res,
       store,

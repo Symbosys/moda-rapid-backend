@@ -1,123 +1,171 @@
-import fs from 'fs';
-import path from 'path';
+import { prisma } from '../../../../config/database';
 import { VendorProductRepository } from './product.repository';
-import { CreateVendorProductInput, UpdateVendorProductInput, CreateProductVariantInput } from './product.validator';
-import { NotFoundError } from '../../../../common/errors/app-error';
+import {
+  CreateVendorProductInput,
+  UpdateVendorProductInput,
+  CreateProductVariantInput,
+  VendorProductQueryInput,
+} from './product.validator';
+import { BadRequestError, NotFoundError } from '../../../../common/errors/app-error';
 import { logger } from '../../../../common/utils/logger';
+import { VendorDiskStore } from '../../utils/vendor-disk-store';
+import { VendorRepository } from '../../vendor.repository';
+
+interface VariantRecord {
+  id: string;
+  productId: string;
+  size: string;
+  color: string;
+  stockQuantity: number;
+  sku?: string | null;
+  isActive: boolean;
+}
+
+type ProductRecord = Record<string, unknown> & {
+  id: string;
+  storeId: string;
+  categoryId: string;
+  name: string;
+  brand: string;
+  isActive?: boolean;
+  variants?: VariantRecord[];
+};
+
+const PRODUCTS_FILE = 'vendor_products.json';
 
 export class VendorProductService {
-  private static readonly memoryProducts = new Map<string, any[]>();
-  private static readonly dataDir = path.resolve(process.cwd(), 'data');
-  private static readonly dbFile = path.resolve(process.cwd(), 'data', 'vendor_products.json');
+  constructor(
+    private readonly productRepo: VendorProductRepository = new VendorProductRepository(),
+    private readonly vendorRepo: VendorRepository = new VendorRepository()
+  ) {}
 
-  constructor(private readonly productRepo: VendorProductRepository = new VendorProductRepository()) {
-    VendorProductService.loadFromFile();
+  private enrichProductStock(product: ProductRecord) {
+    const totalStock = (product.variants || []).reduce(
+      (sum, v) => sum + (Number(v.stockQuantity) || 0),
+      0
+    );
+    const stockStatus =
+      totalStock === 0 ? 'out_of_stock' : totalStock <= 5 ? 'low_stock' : 'in_stock';
+    return { ...product, totalStock, stockStatus };
   }
 
-  private static loadFromFile() {
-    try {
-      if (!fs.existsSync(VendorProductService.dataDir)) {
-        fs.mkdirSync(VendorProductService.dataDir, { recursive: true });
-      }
-      if (fs.existsSync(VendorProductService.dbFile)) {
-        const raw = fs.readFileSync(VendorProductService.dbFile, 'utf-8');
-        const list = JSON.parse(raw);
-        if (typeof list === 'object' && list !== null) {
-          for (const [key, val] of Object.entries(list)) {
-            if (Array.isArray(val)) {
-              VendorProductService.memoryProducts.set(key, val);
-            }
-          }
-        }
-      }
-    } catch {
-      // Ignore initial file load error
+  async resolveVendorStoreId(vendorId: string, explicitStoreId?: string): Promise<string | null> {
+    if (explicitStoreId && explicitStoreId.trim().length > 0) {
+      return explicitStoreId.trim();
     }
+    const vendor = await this.vendorRepo.findById(vendorId);
+    return vendor?.storeId || null;
   }
 
-  private static saveToFile() {
-    try {
-      if (!fs.existsSync(VendorProductService.dataDir)) {
-        fs.mkdirSync(VendorProductService.dataDir, { recursive: true });
-      }
-      const obj: Record<string, any> = {};
-      for (const [key, val] of VendorProductService.memoryProducts.entries()) {
-        obj[key] = val;
-      }
-      fs.writeFileSync(VendorProductService.dbFile, JSON.stringify(obj, null, 2), 'utf-8');
-    } catch (e) {
-      logger.error('Failed to write vendor products to persistent disk storage', e);
-    }
-  }
+  async getProducts(
+    storeId: string,
+    search?: string,
+    categoryId?: string,
+    query?: Partial<VendorProductQueryInput>
+  ) {
+    let list: ProductRecord[] = [];
 
-  async getProducts(storeId: string, search?: string, categoryId?: string) {
-    VendorProductService.loadFromFile();
     try {
-      const list = await this.productRepo.findByStoreId(storeId, search, categoryId);
-      if (list && list.length > 0) {
-        return list;
+      const dbList = await this.productRepo.findByStoreId(storeId, search, categoryId);
+      if (dbList && dbList.length > 0) {
+        list = dbList as unknown as ProductRecord[];
       }
     } catch (e) {
-      logger.warn(`PostgreSQL get vendor products fallback for store ${storeId}: ${(e as any)?.message || e}`);
+      logger.warn(`PostgreSQL get vendor products fallback for store ${storeId}: ${(e as Error)?.message || e}`);
     }
 
-    const cached = VendorProductService.memoryProducts.get(storeId) || [];
-    if (search) {
-      const q = search.toLowerCase();
-      return cached.filter((p: any) =>
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q)
-      );
+    if (list.length === 0) {
+      const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+      list = cache[storeId] || [];
+      if (categoryId) {
+        list = list.filter((p) => p.categoryId === categoryId);
+      }
+      if (search) {
+        const q = search.toLowerCase();
+        list = list.filter(
+          (p) =>
+            String(p.name || '').toLowerCase().includes(q) ||
+            String(p.brand || '').toLowerCase().includes(q)
+        );
+      }
     }
-    return cached;
+
+    let enriched = list.map((p) => this.enrichProductStock(p));
+
+    if (query?.stockStatus && query.stockStatus !== 'all') {
+      enriched = enriched.filter((p) => p.stockStatus === query.stockStatus);
+    }
+    if (query?.inStockOnly === 'true') {
+      enriched = enriched.filter((p) => p.totalStock > 0);
+    }
+
+    return enriched;
+  }
+
+  async getVendorProducts(vendorId: string, query: VendorProductQueryInput) {
+    const storeId = await this.resolveVendorStoreId(vendorId, query.storeId);
+    if (!storeId) {
+      return [];
+    }
+    const items = await this.getProducts(storeId, query.search, query.categoryId, query);
+    const offset = (query.page - 1) * query.limit;
+    return items.slice(offset, offset + query.limit);
   }
 
   async getProductById(productId: string) {
-    VendorProductService.loadFromFile();
     try {
       const product = await this.productRepo.findById(productId);
-      if (product) return product;
+      if (product) return this.enrichProductStock(product as unknown as ProductRecord);
     } catch {
-      // fallback
+      // Fallback
     }
 
-    for (const list of VendorProductService.memoryProducts.values()) {
-      const found = list.find((p: any) => p.id === productId);
-      if (found) return found;
+    const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+    for (const list of Object.values(cache)) {
+      const found = list.find((p) => p.id === productId);
+      if (found) return this.enrichProductStock(found);
     }
 
     throw new NotFoundError(`Product with id '${productId}' not found`);
   }
 
-  async createProduct(input: CreateVendorProductInput) {
-    VendorProductService.loadFromFile();
-    let created: any = null;
+  async createProduct(vendorId: string, input: CreateVendorProductInput) {
+    const storeId = await this.resolveVendorStoreId(vendorId, input.storeId);
+    if (!storeId) {
+      throw new BadRequestError('Please complete Store Registration before adding products.');
+    }
+
+    const payload = { ...input, storeId };
+    let created: ProductRecord | null = null;
 
     try {
-      created = await this.productRepo.create(input);
+      created = (await this.productRepo.create(payload)) as unknown as ProductRecord;
       logger.info(`Vendor product '${created.name}' created in PostgreSQL`);
     } catch (e) {
-      logger.warn(`Prisma create vendor product fallback: ${(e as any)?.message || e}`);
+      logger.warn(`Prisma create vendor product fallback: ${(e as Error)?.message || e}`);
       const pid = `prod_${Date.now()}`;
       created = {
         id: pid,
-        storeId: input.storeId,
-        categoryId: input.categoryId,
-        name: input.name,
-        brand: input.brand,
-        description: input.description || '',
-        sellingPrice: input.sellingPrice,
-        originalPrice: input.originalPrice,
-        discountPercent: input.discountPercent ??
-          (input.originalPrice > input.sellingPrice
-            ? Math.round(((input.originalPrice - input.sellingPrice) / input.originalPrice) * 100)
+        storeId,
+        categoryId: payload.categoryId,
+        name: payload.name,
+        brand: payload.brand,
+        description: payload.description || '',
+        sellingPrice: payload.sellingPrice,
+        originalPrice: payload.originalPrice,
+        discountPercent:
+          payload.discountPercent ??
+          (payload.originalPrice > payload.sellingPrice
+            ? Math.round(
+                ((payload.originalPrice - payload.sellingPrice) / payload.originalPrice) * 100
+              )
             : 0),
-        imageUrl: input.imageUrl,
-        galleryUrls: input.galleryUrls || [],
-        isExpressDelivery: input.isExpressDelivery ?? true,
-        deliveryEta: input.deliveryEta || '25 mins',
+        imageUrl: payload.imageUrl,
+        galleryUrls: payload.galleryUrls || [],
+        isExpressDelivery: payload.isExpressDelivery ?? true,
+        deliveryEta: payload.deliveryEta || '25 mins',
         isActive: true,
-        variants: input.variants.map((v, idx) => ({
+        variants: payload.variants.map((v, idx) => ({
           id: `var_${pid}_${idx}`,
           productId: pid,
           size: v.size,
@@ -131,38 +179,65 @@ export class VendorProductService {
       };
     }
 
-    if (created) {
-      const existing = VendorProductService.memoryProducts.get(input.storeId) || [];
-      VendorProductService.memoryProducts.set(input.storeId, [created, ...existing]);
-      VendorProductService.saveToFile();
-    }
+    const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+    cache[storeId] = [created, ...(cache[storeId] || []).filter((p) => p.id !== created!.id)];
+    VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
 
-    return created;
+    return this.enrichProductStock(created);
   }
 
   async updateProduct(productId: string, input: UpdateVendorProductInput) {
-    VendorProductService.loadFromFile();
-    let updated: any = null;
+    let updated: ProductRecord | null = null;
     try {
-      updated = await this.productRepo.update(productId, input);
+      updated = (await this.productRepo.update(productId, input)) as unknown as ProductRecord;
     } catch {
-      for (const [storeId, list] of VendorProductService.memoryProducts.entries()) {
-        const idx = list.findIndex((p: any) => p.id === productId);
+      const { variants: _variants, ...scalarUpdates } = input;
+      void _variants;
+      const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+      for (const [storeId, list] of Object.entries(cache)) {
+        const idx = list.findIndex((p) => p.id === productId);
         if (idx >= 0) {
-          list[idx] = { ...list[idx], ...input, updatedAt: new Date().toISOString() };
-          VendorProductService.memoryProducts.set(storeId, list);
-          VendorProductService.saveToFile();
-          return list[idx];
+          list[idx] = { ...list[idx], ...scalarUpdates, updatedAt: new Date().toISOString() };
+          cache[storeId] = list;
+          VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
+          return this.enrichProductStock(list[idx]);
         }
       }
     }
-    return updated;
+
+    if (!updated) {
+      throw new NotFoundError(`Product '${productId}' not found`);
+    }
+    return this.enrichProductStock(updated);
+  }
+
+  async toggleAvailability(productId: string, isActive: boolean) {
+    try {
+      const row = await prisma.product.update({
+        where: { id: productId },
+        data: { isActive },
+        include: { variants: true, category: true },
+      });
+      return this.enrichProductStock(row as unknown as ProductRecord);
+    } catch {
+      const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+      for (const [storeId, list] of Object.entries(cache)) {
+        const idx = list.findIndex((p) => p.id === productId);
+        if (idx >= 0) {
+          list[idx] = { ...list[idx], isActive, updatedAt: new Date().toISOString() };
+          cache[storeId] = list;
+          VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
+          return this.enrichProductStock(list[idx]);
+        }
+      }
+      throw new NotFoundError(`Product '${productId}' not found`);
+    }
   }
 
   async addVariant(productId: string, input: CreateProductVariantInput) {
-    let created: any = null;
+    let created: VariantRecord | null = null;
     try {
-      created = await this.productRepo.addVariant(productId, input);
+      created = (await this.productRepo.addVariant(productId, input)) as unknown as VariantRecord;
     } catch {
       created = {
         id: `var_${Date.now()}`,
@@ -172,12 +247,13 @@ export class VendorProductService {
       };
     }
 
-    for (const [storeId, list] of VendorProductService.memoryProducts.entries()) {
-      const product = list.find((p: any) => p.id === productId);
+    const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+    for (const [storeId, list] of Object.entries(cache)) {
+      const product = list.find((p) => p.id === productId);
       if (product) {
         product.variants = [...(product.variants || []), created];
-        VendorProductService.memoryProducts.set(storeId, list);
-        VendorProductService.saveToFile();
+        cache[storeId] = list;
+        VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
         break;
       }
     }
@@ -192,14 +268,15 @@ export class VendorProductService {
       // fallback
     }
 
-    for (const [storeId, list] of VendorProductService.memoryProducts.entries()) {
-      const product = list.find((p: any) => p.id === productId);
+    const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+    for (const [storeId, list] of Object.entries(cache)) {
+      const product = list.find((p) => p.id === productId);
       if (product && product.variants) {
-        const variant = product.variants.find((v: any) => v.id === variantId);
+        const variant = product.variants.find((v) => v.id === variantId);
         if (variant) {
           variant.stockQuantity = stockQuantity;
-          VendorProductService.memoryProducts.set(storeId, list);
-          VendorProductService.saveToFile();
+          cache[storeId] = list;
+          VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
           return variant;
         }
       }
@@ -215,12 +292,13 @@ export class VendorProductService {
       // fallback
     }
 
-    for (const [storeId, list] of VendorProductService.memoryProducts.entries()) {
-      const idx = list.findIndex((p: any) => p.id === productId);
+    const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+    for (const [storeId, list] of Object.entries(cache)) {
+      const idx = list.findIndex((p) => p.id === productId);
       if (idx >= 0) {
         list[idx].isActive = false;
-        VendorProductService.memoryProducts.set(storeId, list);
-        VendorProductService.saveToFile();
+        cache[storeId] = list;
+        VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
         break;
       }
     }

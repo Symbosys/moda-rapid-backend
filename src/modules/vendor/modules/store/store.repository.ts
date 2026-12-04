@@ -4,21 +4,11 @@ import { CreateVendorStoreInput, UpdateVendorStoreInput } from './store.validato
 
 export class VendorStoreRepository {
   async findById(id: string): Promise<Store | null> {
-    return prisma.store.findUnique({
-      where: { id },
-    });
+    return prisma.store.findUnique({ where: { id } });
   }
 
   async findBySlug(slug: string): Promise<Store | null> {
-    return prisma.store.findUnique({
-      where: { slug },
-    });
-  }
-
-  async findByPhone(phone: string): Promise<Store | null> {
-    return prisma.store.findFirst({
-      where: { phone },
-    });
+    return prisma.store.findUnique({ where: { slug } });
   }
 
   async create(data: CreateVendorStoreInput & { slug: string }): Promise<Store> {
@@ -28,7 +18,9 @@ export class VendorStoreRepository {
         slug: data.slug,
         phone: data.phone,
         email: data.email || null,
-        bannerUrl: data.bannerUrl,
+        bannerUrl:
+          data.bannerUrl ||
+          'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80',
         logoUrl: data.logoUrl || null,
         addressText: data.addressText,
         city: data.city,
@@ -39,6 +31,8 @@ export class VendorStoreRepository {
         serviceRadiusKm: data.serviceRadiusKm || 7.0,
         isBrandStore: data.isBrandStore || false,
         brandName: data.brandName || null,
+        openingTime: data.openingTime || '09:00 AM',
+        closingTime: data.closingTime || '10:00 PM',
         isOpen: true,
         isActive: true,
       },
@@ -63,14 +57,25 @@ export class VendorStoreRepository {
         ...(data.serviceRadiusKm !== undefined ? { serviceRadiusKm: data.serviceRadiusKm } : {}),
         ...(data.isBrandStore !== undefined ? { isBrandStore: data.isBrandStore } : {}),
         ...(data.brandName !== undefined ? { brandName: data.brandName } : {}),
+        ...(data.openingTime !== undefined ? { openingTime: data.openingTime } : {}),
+        ...(data.closingTime !== undefined ? { closingTime: data.closingTime } : {}),
       },
     });
   }
 
-  async toggleStatus(id: string, isOpen: boolean): Promise<Store> {
+  async toggleStatus(
+    id: string,
+    isOpen: boolean,
+    openingTime?: string,
+    closingTime?: string
+  ): Promise<Store> {
     return prisma.store.update({
       where: { id },
-      data: { isOpen },
+      data: {
+        isOpen,
+        ...(openingTime !== undefined ? { openingTime } : {}),
+        ...(closingTime !== undefined ? { closingTime } : {}),
+      },
     });
   }
 }

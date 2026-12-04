@@ -2,16 +2,16 @@ import { Request, Response } from 'express';
 import { VendorProductService } from './product.service';
 import { ApiResponse } from '../../../../common/utils/response-formatter';
 import { HttpStatus } from '../../../../common/constants/api-status';
+import { VendorProductQueryInput } from './product.validator';
 
 export class VendorProductController {
   constructor(private readonly productService: VendorProductService = new VendorProductService()) {}
 
   getProducts = async (req: Request, res: Response): Promise<void> => {
-    const storeId = (req.query.storeId as string) || 's1';
-    const search = req.query.search as string | undefined;
-    const categoryId = req.query.categoryId as string | undefined;
-
-    const products = await this.productService.getProducts(storeId, search, categoryId);
+    const products = await this.productService.getVendorProducts(
+      req.user!.userId,
+      req.query as unknown as VendorProductQueryInput
+    );
     ApiResponse.success(res, products, 'Vendor products fetched successfully', HttpStatus.OK);
   };
 
@@ -21,13 +21,23 @@ export class VendorProductController {
   };
 
   createProduct = async (req: Request, res: Response): Promise<void> => {
-    const product = await this.productService.createProduct(req.body);
+    const product = await this.productService.createProduct(req.user!.userId, req.body);
     ApiResponse.success(res, product, 'Product created successfully with variants', HttpStatus.CREATED);
   };
 
   updateProduct = async (req: Request, res: Response): Promise<void> => {
     const product = await this.productService.updateProduct(req.params.id, req.body);
     ApiResponse.success(res, product, 'Product updated successfully', HttpStatus.OK);
+  };
+
+  toggleAvailability = async (req: Request, res: Response): Promise<void> => {
+    const product = await this.productService.toggleAvailability(req.params.id, req.body.isActive);
+    ApiResponse.success(
+      res,
+      product,
+      `Product is now ${req.body.isActive ? 'live' : 'hidden'}`,
+      HttpStatus.OK
+    );
   };
 
   addVariant = async (req: Request, res: Response): Promise<void> => {
