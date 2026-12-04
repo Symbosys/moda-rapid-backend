@@ -43,6 +43,26 @@ export const errorHandler = (
     return;
   }
 
+  // Multer File Upload Errors
+  if (err.name === 'MulterError') {
+    const multerCode = (err as Error & { code?: string }).code;
+    let message = err.message || 'Invalid file upload request';
+    if (multerCode === 'LIMIT_FILE_SIZE') {
+      message = 'Image size is too large. Maximum allowed size is 10MB per image.';
+    } else if (multerCode === 'LIMIT_FILE_COUNT') {
+      message = 'Too many images selected. Maximum 6 images can be uploaded at once.';
+    }
+
+    res.status(HttpStatus.BAD_REQUEST).json({
+      success: false,
+      error: {
+        code: ErrorCode.VALIDATION_ERROR,
+        message,
+      },
+    });
+    return;
+  }
+
   // Log unhandled unexpected errors
   logger.error('Unhandled System Error:', {
     message: err.message,

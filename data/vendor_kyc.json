@@ -14,5 +14,22 @@
     "rejectionReason": null,
     "createdAt": "2026-12-04T05:59:11.903Z",
     "updatedAt": "2026-12-04T05:59:11.941Z"
+  },
+  "658ca0aa-4623-4ca4-a78a-70a32e01a26f": {
+    "id": "0dd8de9d-6716-40b7-95ac-239ff9f1a02f",
+    "vendorId": "658ca0aa-4623-4ca4-a78a-70a32e01a26f",
+    "storeId": "de74650a-65dc-4c58-bbf5-2fe9e1ef1c0c",
+    "aadhaarNumber": "854236957412",
+    "aadhaarFrontUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796386177/modarappid/vendor/kyc_aadhaar/1796386173909-scaled_Screenshot_2026-10-26_104626.png",
+    "aadhaarBackUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796386177/modarappid/vendor/kyc_aadhaar/1796386173909-scaled_Screenshot_2026-10-26_104626.png",
+    "panNumber": "AAACU0564G",
+    "panDocumentUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796386179/modarappid/vendor/kyc_pan/1796386173925-scaled_Screenshot_2026-11-02_132753.png",
+    "gstinNumber": "24AAAGM0289C1ZP",
+    "gstCertificateUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796386177/modarappid/vendor/kyc_gst/1796386173929-scaled_Screenshot_2026-10-12_175759.png",
+    "signatureUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796386287/modarappid/vendor/signatures/1796386282963-signature_1796386282898.png",
+    "status": "PENDING",
+    "rejectionReason": null,
+    "createdAt": "2026-12-04T12:11:26.791Z",
+    "updatedAt": "2026-12-04T12:11:26.791Z"
   }
 }

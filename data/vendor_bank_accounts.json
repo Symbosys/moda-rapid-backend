@@ -16,5 +16,23 @@
       "createdAt": "2026-12-04T05:59:10.054Z",
       "updatedAt": "2026-12-04T05:59:10.054Z"
     }
+  ],
+  "658ca0aa-4623-4ca4-a78a-70a32e01a26f": [
+    {
+      "id": "161d6e27-0759-4f5f-95cf-8137ec618efa",
+      "vendorId": "658ca0aa-4623-4ca4-a78a-70a32e01a26f",
+      "accountHolderName": "SAIF",
+      "bankName": "BANK OF INDIA",
+      "accountNumber": "254789653254178",
+      "maskedAccountNumber": "•••• •••• 4178",
+      "ifscCode": "BKID0004900",
+      "branchName": null,
+      "accountType": "SAVINGS",
+      "signatureUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796386287/modarappid/vendor/signatures/1796386282963-signature_1796386282898.png",
+      "isVerified": false,
+      "isPrimary": true,
+      "createdAt": "2026-12-04T12:11:10.498Z",
+      "updatedAt": "2026-12-04T12:11:26.780Z"
+    }
   ]
 }
