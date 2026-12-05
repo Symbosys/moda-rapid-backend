@@ -109,6 +109,9 @@ export class CartService {
           sellingPrice: Number(i.unitPrice),
           originalPrice: Number(i.product.originalPrice),
           imageUrl: i.product.imageUrl,
+          galleryUrls: Array.isArray(i.product.galleryUrls)
+            ? i.product.galleryUrls
+            : [i.product.imageUrl],
           shopId: i.product.storeId,
           shopName: i.product.store.name,
           availableSizes: [i.variant.size],

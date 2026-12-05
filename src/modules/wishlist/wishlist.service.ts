@@ -26,6 +26,7 @@ export class WishlistService {
           sellingPrice: Number(p.sellingPrice),
           originalPrice: Number(p.originalPrice),
           imageUrl: p.imageUrl,
+          galleryUrls: Array.isArray(p.galleryUrls) ? p.galleryUrls : [p.imageUrl],
           shopId: p.storeId,
           shopName: p.store ? p.store.name : 'Style Studio',
           discountPercent: p.discountPercent || undefined,

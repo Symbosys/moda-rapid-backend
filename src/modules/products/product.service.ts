@@ -9,6 +9,7 @@ export interface ProductClientModel {
   sellingPrice: number;
   originalPrice: number;
   imageUrl: string;
+  galleryUrls: string[];
   shopId: string;
   shopName: string;
   discountPercent?: number;
@@ -32,6 +33,14 @@ export class ProductService {
     const colors = Array.from(new Set(p.variants.map((v) => v.color))).filter(Boolean);
     const totalStock = p.variants.reduce((acc, curr) => acc + curr.stockQuantity, 0);
 
+    const galleryUrls = Array.from(
+      new Set(
+        [p.imageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(
+          (u): u is string => typeof u === 'string' && u.trim().length > 0
+        )
+      )
+    );
+
     return {
       id: p.id,
       name: p.name,
@@ -39,6 +48,7 @@ export class ProductService {
       sellingPrice: Number(p.sellingPrice),
       originalPrice: Number(p.originalPrice),
       imageUrl: p.imageUrl,
+      galleryUrls,
       shopId: p.storeId,
       shopName: p.store ? p.store.name : 'Style Studio',
       discountPercent: p.discountPercent || undefined,
