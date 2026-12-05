@@ -40,7 +40,7 @@ export class VendorStoreService {
       if (existingSlug) {
         throw new ConflictError(`Store with slug '${slug}' already exists`);
       }
-      store = (await this.storeRepo.create({ ...input, slug })) as unknown as StoreRecord;
+      store = (await this.storeRepo.create({ ...input, slug, vendorId })) as unknown as StoreRecord;
       logger.info(`Vendor store '${store.name}' created in PostgreSQL`);
     } catch (e) {
       if (e instanceof ConflictError) throw e;
@@ -77,13 +77,42 @@ export class VendorStoreService {
       };
     }
 
-    const cache = VendorDiskStore.loadRecord<StoreRecord>(STORES_FILE);
+    const cache = VendorDiskStore.loadRecord<StoreRecord | StoreRecord[]>(STORES_FILE);
     cache[store.id] = store;
     cache[`vendor_${vendorId}`] = store;
+    const existingList = Array.isArray(cache[`vendorList_${vendorId}`])
+      ? (cache[`vendorList_${vendorId}`] as StoreRecord[])
+      : [];
+    cache[`vendorList_${vendorId}`] = [
+      ...existingList.filter((s) => s.id !== store!.id),
+      store,
+    ];
     VendorDiskStore.saveRecord(STORES_FILE, cache);
 
     await this.vendorRepo.attachStoreId(vendorId, store.id);
     return store;
+  }
+
+  async getStoresByVendorId(vendorId: string): Promise<StoreRecord[]> {
+    const vendor = await this.vendorRepo.findById(vendorId);
+    try {
+      const rows = await this.storeRepo.findAllByVendorId(vendorId, vendor?.storeId);
+      if (rows && rows.length > 0) {
+        return rows as unknown as StoreRecord[];
+      }
+    } catch {
+      // Fallback to cache
+    }
+
+    const cache = VendorDiskStore.loadRecord<StoreRecord | StoreRecord[]>(STORES_FILE);
+    const listFromCache = cache[`vendorList_${vendorId}`];
+    if (Array.isArray(listFromCache) && listFromCache.length > 0) {
+      return listFromCache;
+    }
+    const single =
+      (vendor?.storeId ? (cache[vendor.storeId] as StoreRecord | undefined) : undefined) ||
+      (cache[`vendor_${vendorId}`] as StoreRecord | undefined);
+    return single ? [single] : [];
   }
 
   async getStoreByVendorId(vendorId: string, storeId?: string): Promise<StoreRecord | null> {
@@ -107,10 +136,43 @@ export class VendorStoreService {
   }
 
   private async ensureOwnership(vendorId: string, storeId: string) {
-    const vendor = await this.vendorRepo.findById(vendorId);
-    if (vendor?.storeId && vendor.storeId !== storeId) {
-      throw new ForbiddenError('You do not have permission to modify another store');
+    const [vendor, dbStore] = await Promise.all([
+      this.vendorRepo.findById(vendorId),
+      this.storeRepo.findById(storeId).catch(() => null),
+    ]);
+
+    if (dbStore) {
+      if (dbStore.vendorId === vendorId || vendor?.storeId === storeId) {
+        return;
+      }
+      if (dbStore.vendorId && dbStore.vendorId !== vendorId) {
+        throw new ForbiddenError('You do not have permission to modify another store');
+      }
+      if (vendor?.storeId && vendor.storeId !== storeId) {
+        throw new ForbiddenError('You do not have permission to modify another store');
+      }
+      return;
     }
+
+    if (vendor?.storeId && vendor.storeId !== storeId) {
+      const cache = VendorDiskStore.loadRecord<StoreRecord | StoreRecord[]>(STORES_FILE);
+      const listFromCache = cache[`vendorList_${vendorId}`];
+      const ownsInCache =
+        Array.isArray(listFromCache) && listFromCache.some((s) => s.id === storeId);
+      if (!ownsInCache) {
+        throw new ForbiddenError('You do not have permission to modify another store');
+      }
+    }
+  }
+
+  async selectActiveStore(vendorId: string, storeId: string): Promise<StoreRecord> {
+    await this.ensureOwnership(vendorId, storeId);
+    const store = await this.getStoreByVendorId(vendorId, storeId);
+    if (!store) {
+      throw new NotFoundError(`Store '${storeId}' not found`);
+    }
+    await this.vendorRepo.attachStoreId(vendorId, storeId);
+    return store;
   }
 
   async updateStore(vendorId: string, storeId: string, input: UpdateVendorStoreInput): Promise<StoreRecord> {

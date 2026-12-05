@@ -423,5 +423,321 @@
         "updatedAt": "2026-11-30T06:54:04.923Z"
       }
     }
+  ],
+  "0c5828f9-bcc8-4a07-a81d-a791944a85d5": [
+    {
+      "id": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+      "storeId": "0c5828f9-bcc8-4a07-a81d-a791944a85d5",
+      "categoryId": "cat_women",
+      "name": "T-SHIRT",
+      "brand": "asd",
+      "description": "sdcbasd dkcdulidj ldchkaduaihdkj iduad l dlahdudi sdclkjsdcb",
+      "sellingPrice": "599",
+      "originalPrice": "699",
+      "discountPercent": 14,
+      "imageUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1796449481/modarappid/vendor/products/1796449479758-scaled_Screenshot_2026-11-05_123835.png",
+      "galleryUrls": [
+        "https://res.cloudinary.com/wovajtme/image/upload/v1796449481/modarappid/vendor/products/1796449479758-scaled_Screenshot_2026-11-05_123835.png",
+        "https://res.cloudinary.com/wovajtme/image/upload/v1796449481/modarappid/vendor/products/1796449479761-scaled_Screenshot_2026-11-07_125734.png",
+        "https://res.cloudinary.com/wovajtme/image/upload/v1796449480/modarappid/vendor/products/1796449479763-scaled_Screenshot_2026-11-09_122631.png",
+        "https://res.cloudinary.com/wovajtme/image/upload/v1796449481/modarappid/vendor/products/1796449479765-scaled_Screenshot_2026-11-09_122956.png"
+      ],
+      "deliveryEta": "25 mins",
+      "isExpressDelivery": true,
+      "isActive": true,
+      "rating": 4.5,
+      "reviewCount": 0,
+      "createdAt": "2026-12-05T05:44:02.222Z",
+      "updatedAt": "2026-12-05T05:44:42.193Z",
+      "variants": [
+        {
+          "id": "7b3551bb-76e0-4662-88b0-82c25b160ef9",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "M",
+          "color": "Black",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-M-BLACK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.200Z"
+        },
+        {
+          "id": "aaefe6eb-111d-4d1e-97e5-c294c8a41402",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "M",
+          "color": "White",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-M-WHITE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.204Z"
+        },
+        {
+          "id": "98c44ff4-7d59-4252-972f-d57244747c8a",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "M",
+          "color": "Navy Blue",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-M-NAVYBLUE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.208Z"
+        },
+        {
+          "id": "74b76e45-0952-43e4-a5b1-651754ca8365",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "M",
+          "color": "Maroon",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-M-MAROON",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.211Z"
+        },
+        {
+          "id": "c5560065-5fce-4ed1-8b73-fe4df686045f",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "M",
+          "color": "Pastel Pink",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-M-PASTELPINK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.215Z"
+        },
+        {
+          "id": "b9e57824-b531-4bd8-a10a-3d3cb9b2c0a2",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "L",
+          "color": "Black",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-L-BLACK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.220Z"
+        },
+        {
+          "id": "1e3fc6a8-057b-4f00-9475-ff5d130d28a2",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "L",
+          "color": "White",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-L-WHITE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.223Z"
+        },
+        {
+          "id": "2c60e8b8-3be2-4ced-963d-62c2c242bdcd",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "L",
+          "color": "Navy Blue",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-L-NAVYBLUE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.227Z"
+        },
+        {
+          "id": "955a091a-95b5-4603-b9b5-2d4454ab02a2",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "L",
+          "color": "Maroon",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-L-MAROON",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.231Z"
+        },
+        {
+          "id": "d643155c-2c9a-40b0-85ac-748895671793",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "L",
+          "color": "Pastel Pink",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-L-PASTELPINK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.236Z"
+        },
+        {
+          "id": "d115d9eb-4ed0-4cb6-b05f-8be9372962c4",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "S",
+          "color": "Black",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-S-BLACK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.239Z"
+        },
+        {
+          "id": "27f6da7b-0837-4597-be6c-640e34b5c66e",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "S",
+          "color": "White",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-S-WHITE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.242Z"
+        },
+        {
+          "id": "584453ac-4640-401a-8712-85568d3a590a",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "S",
+          "color": "Navy Blue",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-S-NAVYBLUE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.246Z"
+        },
+        {
+          "id": "9516a125-bde8-4058-be30-bdd76106d01e",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "S",
+          "color": "Maroon",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-S-MAROON",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.249Z"
+        },
+        {
+          "id": "2e579604-b9cc-4ced-a1c0-203982cdbf75",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "S",
+          "color": "Pastel Pink",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-S-PASTELPINK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.252Z"
+        },
+        {
+          "id": "59a4ba2c-362d-4b65-a6ef-feb28fca197f",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XL",
+          "color": "Black",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XL-BLACK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.256Z"
+        },
+        {
+          "id": "e8288c6d-3eb6-4482-ad3e-0ec95a536ecf",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XL",
+          "color": "White",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XL-WHITE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.258Z"
+        },
+        {
+          "id": "6f407c8a-a5f0-4bd8-9f3e-0b199fc87888",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XL",
+          "color": "Navy Blue",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XL-NAVYBLUE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.262Z"
+        },
+        {
+          "id": "76ddc350-6218-4e8a-9480-9b0b9c43693b",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XL",
+          "color": "Maroon",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XL-MAROON",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.266Z"
+        },
+        {
+          "id": "87cd0af8-007c-4d34-800d-d10d741ee305",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XL",
+          "color": "Pastel Pink",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XL-PASTELPINK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.270Z"
+        },
+        {
+          "id": "7e116195-36b9-4f9b-955e-61dff45f5a0d",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XXL",
+          "color": "Black",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XXL-BLACK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.274Z"
+        },
+        {
+          "id": "e834d944-5b0f-48fd-b3db-cbe22122fb91",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XXL",
+          "color": "White",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XXL-WHITE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.279Z"
+        },
+        {
+          "id": "20cf179e-e99c-4186-9e0d-029a1ce33a83",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XXL",
+          "color": "Navy Blue",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XXL-NAVYBLUE",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.283Z"
+        },
+        {
+          "id": "bacaa4ff-e68c-4f77-82ef-aa039fc4fdb2",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XXL",
+          "color": "Maroon",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XXL-MAROON",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.287Z"
+        },
+        {
+          "id": "ff47e0cd-84e8-4417-bd68-9131b17bfa76",
+          "productId": "7d90a2c6-4b11-40af-8951-967c0ff3789a",
+          "size": "XXL",
+          "color": "Pastel Pink",
+          "stockQuantity": 11,
+          "sku": "SKU-WO-1479-XXL-PASTELPINK",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:44:02.222Z",
+          "updatedAt": "2026-12-05T05:44:42.291Z"
+        }
+      ],
+      "category": {
+        "id": "cat_women",
+        "name": "Women",
+        "slug": "women",
+        "icon": "👗",
+        "imageUrl": "assets/images/cat_avatar_women.png",
+        "parentId": null,
+        "sortOrder": 2,
+        "isActive": true,
+        "createdAt": "2026-11-30T06:54:04.945Z",
+        "updatedAt": "2026-11-30T06:54:04.945Z"
+      }
+    }
   ]
 }

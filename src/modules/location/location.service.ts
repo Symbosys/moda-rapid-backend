@@ -30,6 +30,7 @@ export class LocationService {
       stores = [
         {
           id: 's1',
+          vendorId: null,
           name: 'Style Studio',
           slug: 'style-studio',
           phone: '+919876543210',
@@ -56,6 +57,7 @@ export class LocationService {
         },
         {
           id: 's2',
+          vendorId: null,
           name: 'Fashion Hub Ranchi',
           slug: 'fashion-hub-ranchi',
           phone: '+919876543211',

@@ -17,6 +17,16 @@ export class VendorStoreController {
     ApiResponse.success(res, store, 'Vendor store details fetched successfully', HttpStatus.OK);
   };
 
+  getMyStores = async (req: Request, res: Response): Promise<void> => {
+    const stores = await this.storeService.getStoresByVendorId(req.user!.userId);
+    ApiResponse.success(res, stores, 'Vendor stores fetched successfully', HttpStatus.OK);
+  };
+
+  selectStore = async (req: Request, res: Response): Promise<void> => {
+    const store = await this.storeService.selectActiveStore(req.user!.userId, req.params.id);
+    ApiResponse.success(res, store, 'Active store switched successfully', HttpStatus.OK);
+  };
+
   updateStore = async (req: Request, res: Response): Promise<void> => {
     const store = await this.storeService.updateStore(req.user!.userId, req.params.id, req.body);
     ApiResponse.success(res, store, 'Vendor store updated successfully', HttpStatus.OK);

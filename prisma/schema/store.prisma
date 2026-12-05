@@ -21,14 +21,17 @@ model Store {
   brandName             String?  @db.VarChar(100)
   openingTime           String?  @default("09:00 AM") @db.VarChar(30)
   closingTime           String?  @default("10:00 PM") @db.VarChar(30)
+  vendorId              String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   products              Product[]
   orders                Order[]
   carts                 Cart[]
-  vendor                Vendor?
+  owner                 Vendor?  @relation("VendorOwnedStores", fields: [vendorId], references: [id], onDelete: SetNull)
+  vendor                Vendor?  @relation("VendorActiveStore")
 
+  @@index([vendorId])
   @@index([latitude, longitude])
   @@index([isActive, isOpen])
   @@index([isBrandStore])

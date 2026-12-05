@@ -11,9 +11,29 @@ export class VendorStoreRepository {
     return prisma.store.findUnique({ where: { slug } });
   }
 
-  async create(data: CreateVendorStoreInput & { slug: string }): Promise<Store> {
+  async findAllByVendorId(vendorId: string, activeStoreId?: string | null): Promise<Store[]> {
+    if (activeStoreId) {
+      await prisma.store.updateMany({
+        where: { id: activeStoreId, vendorId: null },
+        data: { vendorId },
+      });
+    }
+
+    return prisma.store.findMany({
+      where: {
+        OR: [
+          { vendorId },
+          ...(activeStoreId ? [{ id: activeStoreId }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async create(data: CreateVendorStoreInput & { slug: string; vendorId?: string }): Promise<Store> {
     return prisma.store.create({
       data: {
+        vendorId: data.vendorId || null,
         name: data.name,
         slug: data.slug,
         phone: data.phone,
