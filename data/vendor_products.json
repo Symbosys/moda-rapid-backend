@@ -51,7 +51,7 @@
       "id": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
       "storeId": "de74650a-65dc-4c58-bbf5-2fe9e1ef1c0c",
       "categoryId": "cat_men",
-      "name": "asdf",
+      "name": "shirt",
       "brand": "asd",
       "description": "fvnksdvsdmvsfv fvnsd;kfvsnvl vlsdfvs;fvn,  vh;vdvn;dv;iohkjlvl",
       "sellingPrice": "235",
@@ -71,282 +71,343 @@
       "rating": 4.5,
       "reviewCount": 0,
       "createdAt": "2026-12-04T12:16:01.371Z",
-      "updatedAt": "2026-12-04T12:16:01.371Z",
+      "updatedAt": "2026-12-05T05:18:08.563Z",
       "variants": [
         {
           "id": "5cc4f126-9d13-4ac3-b0fb-15eb87ab11ad",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "L",
           "color": "Black",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-L-BLACK",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.587Z"
         },
         {
           "id": "20d03041-04fd-4232-bd82-a7ad49477cee",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "L",
           "color": "Charcoal",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-L-CHARCOAL",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.594Z"
         },
         {
           "id": "f06517c5-8cb0-4917-9b54-1ff71ff1b48f",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "L",
           "color": "Maroon",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-L-MAROON",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.599Z"
         },
         {
           "id": "50cf115d-f163-4521-844d-d66a8f22d33c",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "L",
           "color": "Navy Blue",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-L-NAVYBLUE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.604Z"
         },
         {
           "id": "6250e74f-562b-42c4-8d14-3e6f7d1ed467",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "L",
           "color": "White",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-L-WHITE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.608Z"
         },
         {
           "id": "8e2f6554-27cf-48de-a33d-00d192df2343",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "M",
           "color": "Black",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-M-BLACK",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.613Z"
         },
         {
           "id": "9ae1a046-93a9-4796-8186-f3447dc6d3a7",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "M",
           "color": "Charcoal",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-M-CHARCOAL",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.616Z"
         },
         {
           "id": "3a5c22fc-79fe-4167-bd70-076e2d0299a6",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "M",
           "color": "Maroon",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-M-MAROON",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.621Z"
         },
         {
           "id": "8140556b-081b-4f5f-8fa2-7cbe95150df8",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "M",
           "color": "Navy Blue",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-M-NAVYBLUE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.627Z"
         },
         {
           "id": "053afda0-b853-4311-bd78-78ff574eee96",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "M",
           "color": "White",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-M-WHITE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.631Z"
         },
         {
           "id": "2c02cc8c-6515-4a27-90e4-9d35aedfe1d1",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "S",
           "color": "Black",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-S-BLACK",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.636Z"
         },
         {
           "id": "6e5550fa-74db-4fbd-8cb3-b810585df5e9",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "S",
           "color": "Charcoal",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-S-CHARCOAL",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.640Z"
         },
         {
           "id": "d03d00b9-b1e8-441f-8c2f-95e2f82cbc4b",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "S",
           "color": "Maroon",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-S-MAROON",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.644Z"
         },
         {
           "id": "da70c636-ae33-4cf8-af34-56e23add6325",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "S",
           "color": "Navy Blue",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-S-NAVYBLUE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.648Z"
         },
         {
           "id": "9080c022-8d38-4931-a3cf-cb970134b873",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "S",
           "color": "White",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-S-WHITE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.651Z"
         },
         {
           "id": "f9572e22-e473-41ec-840f-c505384f574d",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XL",
           "color": "Black",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XL-BLACK",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.656Z"
         },
         {
           "id": "9a494fe3-6f63-4a51-a68b-d2a4367fd22a",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XL",
           "color": "Charcoal",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XL-CHARCOAL",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.660Z"
         },
         {
           "id": "7f67e2b4-27da-485c-9d37-255b25267f12",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XL",
           "color": "Maroon",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XL-MAROON",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.665Z"
         },
         {
           "id": "c8ccd28a-9321-425a-8159-3586ad6fce0a",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XL",
           "color": "Navy Blue",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XL-NAVYBLUE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.671Z"
         },
         {
           "id": "3605f6a9-fb42-4832-b5c5-1662ceeb4cad",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XL",
           "color": "White",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XL-WHITE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.675Z"
         },
         {
           "id": "0ddb30fa-b791-4e9e-96b6-3710ad77e593",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XS",
           "color": "Black",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XS-BLACK",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.680Z"
         },
         {
           "id": "59b779f4-c40f-4b6f-b57b-a4d1b24fa9b6",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XS",
           "color": "Charcoal",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XS-CHARCOAL",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.683Z"
         },
         {
           "id": "824ec8e6-7de6-49c3-b928-206b356ec0e0",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XS",
           "color": "Maroon",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XS-MAROON",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.688Z"
         },
         {
           "id": "3b2fd03c-3457-42ef-b50d-f68daa0ff128",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XS",
           "color": "Navy Blue",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XS-NAVYBLUE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.692Z"
         },
         {
           "id": "8409c39c-6c10-4378-883e-227f45143e00",
           "productId": "5b0afaba-42a5-420c-a50e-f238438d9c6a",
           "size": "XS",
           "color": "White",
-          "stockQuantity": 10,
+          "stockQuantity": 250,
           "sku": "SKU-ME-4559-XS-WHITE",
           "isActive": true,
           "createdAt": "2026-12-04T12:16:01.371Z",
-          "updatedAt": "2026-12-04T12:16:01.371Z"
+          "updatedAt": "2026-12-05T05:18:08.696Z"
+        }
+      ],
+      "category": {
+        "id": "cat_men",
+        "name": "Men",
+        "slug": "men",
+        "icon": "👔",
+        "imageUrl": "assets/images/cat_avatar_men.png",
+        "parentId": null,
+        "sortOrder": 1,
+        "isActive": true,
+        "createdAt": "2026-11-30T06:54:04.923Z",
+        "updatedAt": "2026-11-30T06:54:04.923Z"
+      }
+    }
+  ],
+  "430300a9-ece7-4d84-a942-4247e916984a": [
+    {
+      "id": "2a33c154-4a95-477f-aedf-27107fab26d1",
+      "storeId": "430300a9-ece7-4d84-a942-4247e916984a",
+      "categoryId": "cat_men",
+      "name": "Updated Luxury Shirt",
+      "brand": "LuxuryBrand",
+      "description": null,
+      "sellingPrice": "750",
+      "originalPrice": "1500",
+      "discountPercent": 50,
+      "imageUrl": "https://res.cloudinary.com/demo/image/upload/v1/b.png",
+      "galleryUrls": [
+        "https://res.cloudinary.com/demo/image/upload/v1/b.png",
+        "https://res.cloudinary.com/demo/image/upload/v1/c.png"
+      ],
+      "deliveryEta": "18 mins",
+      "isExpressDelivery": true,
+      "isActive": true,
+      "rating": 4.5,
+      "reviewCount": 0,
+      "createdAt": "2026-12-05T05:14:11.202Z",
+      "updatedAt": "2026-12-05T05:14:11.252Z",
+      "variants": [
+        {
+          "id": "c4f4706b-7621-42b5-8e65-416a1f0b721f",
+          "productId": "2a33c154-4a95-477f-aedf-27107fab26d1",
+          "size": "L",
+          "color": "Navy Blue",
+          "stockQuantity": 25,
+          "sku": "SKU-UPD-L-NAVY",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:14:11.258Z",
+          "updatedAt": "2026-12-05T05:14:11.258Z"
+        },
+        {
+          "id": "36862b46-3721-43b0-b8a3-333dd4f0eee9",
+          "productId": "2a33c154-4a95-477f-aedf-27107fab26d1",
+          "size": "XL",
+          "color": "Navy Blue",
+          "stockQuantity": 25,
+          "sku": "SKU-UPD-XL-NAVY",
+          "isActive": true,
+          "createdAt": "2026-12-05T05:14:11.262Z",
+          "updatedAt": "2026-12-05T05:14:11.262Z"
         }
       ],
       "category": {

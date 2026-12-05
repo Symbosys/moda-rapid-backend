@@ -24,7 +24,9 @@ export const CreateVendorStoreSchema = z.object({
   closingTime: z.string().max(30).optional().default('10:00 PM'),
 });
 
-export const UpdateVendorStoreSchema = CreateVendorStoreSchema.partial();
+export const UpdateVendorStoreSchema = CreateVendorStoreSchema.partial().extend({
+  isOpen: z.boolean().optional(),
+});
 
 export const ToggleStoreStatusSchema = z.object({
   isOpen: z.boolean(),

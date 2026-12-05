@@ -103,5 +103,25 @@
     "storeId": "de74650a-65dc-4c58-bbf5-2fe9e1ef1c0c",
     "createdAt": "2026-12-04T11:47:28.485Z",
     "updatedAt": "2026-12-04T12:11:26.800Z"
+  },
+  "5430c6f5-8f8a-4775-9aee-729f91121723": {
+    "id": "5430c6f5-8f8a-4775-9aee-729f91121723",
+    "fullName": null,
+    "phone": "+919988112233",
+    "email": null,
+    "alternatePhone": null,
+    "businessName": null,
+    "businessType": "PROPRIETORSHIP",
+    "logoUrl": null,
+    "shopPhotoUrls": [],
+    "onboardingStep": "STORE_ADDED",
+    "approvalStatus": "PENDING_SUBMISSION",
+    "isActive": true,
+    "isAudioOrderAlerts": true,
+    "isAutoAcceptOrders": false,
+    "isNotificationsEnabled": true,
+    "storeId": "430300a9-ece7-4d84-a942-4247e916984a",
+    "createdAt": "2026-12-05T05:14:10.979Z",
+    "updatedAt": "2026-12-05T05:14:11.116Z"
   }
 }

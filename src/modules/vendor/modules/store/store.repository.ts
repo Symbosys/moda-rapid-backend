@@ -59,6 +59,7 @@ export class VendorStoreRepository {
         ...(data.brandName !== undefined ? { brandName: data.brandName } : {}),
         ...(data.openingTime !== undefined ? { openingTime: data.openingTime } : {}),
         ...(data.closingTime !== undefined ? { closingTime: data.closingTime } : {}),
+        ...(data.isOpen !== undefined ? { isOpen: data.isOpen } : {}),
       },
     });
   }

@@ -191,13 +191,28 @@ export class VendorProductService {
     try {
       updated = (await this.productRepo.update(productId, input)) as unknown as ProductRecord;
     } catch {
-      const { variants: _variants, ...scalarUpdates } = input;
-      void _variants;
+      const { variants: inputVariants, ...scalarUpdates } = input;
       const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
       for (const [storeId, list] of Object.entries(cache)) {
         const idx = list.findIndex((p) => p.id === productId);
         if (idx >= 0) {
-          list[idx] = { ...list[idx], ...scalarUpdates, updatedAt: new Date().toISOString() };
+          const nextVariants: VariantRecord[] | undefined = inputVariants
+            ? inputVariants.map((v, vIdx) => ({
+                id: `var_${productId}_${vIdx}`,
+                productId,
+                size: v.size,
+                color: v.color,
+                stockQuantity: v.stockQuantity,
+                sku: v.sku || `SKU-${productId}-${v.size}-${v.color}`,
+                isActive: true,
+              }))
+            : list[idx].variants;
+          list[idx] = {
+            ...list[idx],
+            ...scalarUpdates,
+            ...(nextVariants ? { variants: nextVariants } : {}),
+            updatedAt: new Date().toISOString(),
+          };
           cache[storeId] = list;
           VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
           return this.enrichProductStock(list[idx]);
@@ -208,6 +223,15 @@ export class VendorProductService {
     if (!updated) {
       throw new NotFoundError(`Product '${productId}' not found`);
     }
+
+    const storeId = String(updated.storeId || '');
+    if (storeId) {
+      const cache = VendorDiskStore.loadRecord<ProductRecord[]>(PRODUCTS_FILE);
+      const list = cache[storeId] || [];
+      cache[storeId] = [updated, ...list.filter((p) => p.id !== updated!.id)];
+      VendorDiskStore.saveRecord(PRODUCTS_FILE, cache);
+    }
+
     return this.enrichProductStock(updated);
   }
 

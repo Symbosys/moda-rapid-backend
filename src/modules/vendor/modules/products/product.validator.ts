@@ -27,7 +27,9 @@ export const CreateVendorProductSchema = z.object({
   variants: z.array(CreateProductVariantSchema).min(1, 'At least one variant (Size & Color) is required'),
 });
 
-export const UpdateVendorProductSchema = CreateVendorProductSchema.partial();
+export const UpdateVendorProductSchema = CreateVendorProductSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
 
 export const UpdateVariantStockSchema = z.object({
   stockQuantity: z.number().int().nonnegative('Stock quantity must be 0 or positive'),
