@@ -9,11 +9,17 @@ export interface NearbyShopModel {
   distance: string; // e.g. "0.5 km"
   estimatedDeliveryTime: string; // e.g. "20-30 min"
   rating: number;
+  reviewCount?: number;
   productCount: number;
   isOpen: boolean;
   categories: string[];
   isBrandStore: boolean;
   brandName?: string;
+  vendorId?: string | null;
+  addressText?: string;
+  city?: string;
+  pincode?: string;
+  logoUrl?: string;
   tag?: string;
   offerText?: string;
 }
@@ -67,11 +73,17 @@ export class StoreService {
           distance: `${distKm} km`,
           estimatedDeliveryTime: s.estimatedDeliveryTime,
           rating: s.rating,
+          reviewCount: s.reviewCount,
           productCount: s.products.length,
           isOpen: s.isOpen,
           categories: Array.from(categorySet),
           isBrandStore: s.isBrandStore,
           brandName: s.brandName || undefined,
+          vendorId: s.vendorId ?? null,
+          addressText: s.addressText,
+          city: s.city,
+          pincode: s.pincode,
+          logoUrl: s.logoUrl || undefined,
           tag: s.isBrandStore ? 'VERIFIED OUTLET • 30 MIN' : 'LOCAL BOUTIQUE',
         };
       });
