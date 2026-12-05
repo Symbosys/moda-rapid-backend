@@ -1,11 +1,16 @@
+import crypto from 'crypto';
+import { prisma } from '../../config/database';
+import { logger } from '../../common/utils/logger';
 import { OrderRepository, OrderWithRelations } from './order.repository';
-import { CartService } from '../cart/cart.service';
+import { CartService, CartItemClientModel } from '../cart/cart.service';
 import { AddressService } from '../addresses/address.service';
+import { CouponService } from '../coupons/coupon.service';
 import { PaymentService } from '../payments/payment.service';
+import { VendorNotificationService } from '../vendor/modules/notifications/notification.service';
 import { CreateOrderInput, CancelOrderInput, ReturnOrderInput } from './order.validator';
 import { BadRequestError, NotFoundError } from '../../common/errors/app-error';
 import { TrackingGateway } from '../tracking/tracking.gateway';
-import { OrderStatusEnum } from '@prisma/client';
+import { AddressTag, OrderStatusEnum, PaymentMethodType } from '@prisma/client';
 
 export interface OrderClientModel {
   id: string;
@@ -74,7 +79,9 @@ export class OrderService {
     private readonly orderRepo: OrderRepository = new OrderRepository(),
     private readonly cartService: CartService = new CartService(),
     private readonly addressService: AddressService = new AddressService(),
-    private readonly paymentService: PaymentService = new PaymentService()
+    private readonly paymentService: PaymentService = new PaymentService(),
+    private readonly couponService: CouponService = new CouponService(),
+    private readonly vendorNotificationService: VendorNotificationService = new VendorNotificationService()
   ) {}
 
   private mapStatusToStepIndex(status: string): number {
@@ -172,82 +179,331 @@ export class OrderService {
     };
   }
 
+  private async resolveOrderVariantId(
+    productId: string,
+    size: string,
+    color: string
+  ): Promise<string> {
+    const variants = await prisma.productVariant.findMany({
+      where: { productId },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const targetSize = (size || 'M').trim().toLowerCase();
+    const targetColor = (color || 'Default').trim().toLowerCase();
+
+    const exact = variants.find(
+      (v) =>
+        v.size.trim().toLowerCase() === targetSize &&
+        v.color.trim().toLowerCase() === targetColor
+    );
+    if (exact) return exact.id;
+
+    const bySize = variants.find((v) => v.size.trim().toLowerCase() === targetSize);
+    if (bySize) return bySize.id;
+
+    const activeFirst = variants.find((v) => v.isActive) || variants[0];
+    if (activeFirst) return activeFirst.id;
+
+    const created = await prisma.productVariant.create({
+      data: {
+        productId,
+        size: size.trim() || 'M',
+        color: color.trim() || 'Default',
+        stockQuantity: 10,
+        sku: `SKU-${productId.slice(0, 6)}-${Date.now()}`,
+        isActive: true,
+      },
+    });
+    return created.id;
+  }
+
+  private toPrismaAddressTag(rawTag?: string): AddressTag {
+    const upper = (rawTag || 'HOME').trim().toUpperCase();
+    if (upper === 'WORK') return 'WORK';
+    if (upper === 'OTHER') return 'OTHER';
+    return 'HOME';
+  }
+
   async createOrder(userId: string, input: CreateOrderInput) {
-    const cart = await this.cartService.getCart(userId);
+    let cart = await this.cartService.getCart(userId);
+
+    if (cart.items.length === 0 && input.items && input.items.length > 0) {
+      const productIds = Array.from(new Set(input.items.map((i) => i.productId)));
+      const dbProducts = await prisma.product.findMany({
+        where: { id: { in: productIds } },
+        include: { store: true },
+      });
+      const productMap = new Map(dbProducts.map((p) => [p.id, p]));
+
+      const rebuiltItems: CartItemClientModel[] = [];
+      for (const item of input.items) {
+        const dbProd = productMap.get(item.productId);
+        if (!dbProd) continue;
+        const unitPrice = Number(dbProd.sellingPrice);
+        const size = item.size || 'M';
+        const color = item.color || 'Default';
+        rebuiltItems.push({
+          id: `${dbProd.id}_${size}_${color}`,
+          product: {
+            id: dbProd.id,
+            name: dbProd.name,
+            brand: dbProd.brand,
+            sellingPrice: unitPrice,
+            originalPrice: Number(dbProd.originalPrice),
+            imageUrl: dbProd.imageUrl,
+            galleryUrls: Array.isArray(dbProd.galleryUrls)
+              ? dbProd.galleryUrls
+              : [dbProd.imageUrl],
+            shopId: dbProd.storeId,
+            shopName: dbProd.store?.name || 'Style Studio',
+            availableSizes: [size],
+            availableColors: [color],
+            isExpressDelivery: dbProd.isExpressDelivery,
+            isWishlisted: false,
+            isInStock: true,
+            categoryId: dbProd.categoryId,
+          },
+          selectedSize: size,
+          selectedColor: color,
+          quantity: item.quantity,
+          shopId: dbProd.storeId,
+          shopName: dbProd.store?.name || 'Style Studio',
+          unitPrice,
+          totalPrice: unitPrice * item.quantity,
+        });
+      }
+
+      if (rebuiltItems.length > 0) {
+        const subtotal = rebuiltItems.reduce((sum, i) => sum + i.totalPrice, 0);
+        const couponCode = input.couponCode?.trim().toUpperCase() || null;
+        let discount = 0;
+        if (couponCode) {
+          try {
+            discount = this.couponService.calculateDiscount(couponCode, subtotal).discountAmount;
+          } catch {
+            discount = 0;
+          }
+        }
+        const deliveryFee = couponCode === 'FREESHIP' || subtotal >= 999 ? 0 : 40;
+        const platformFee = 15;
+        const tax = Math.round(subtotal * 0.05);
+        cart = {
+          items: rebuiltItems,
+          activeShopId: rebuiltItems[0].shopId,
+          activeShopName: rebuiltItems[0].shopName,
+          totalItemCount: rebuiltItems.reduce((sum, i) => sum + i.quantity, 0),
+          subtotal,
+          deliveryFee,
+          platformFee,
+          tax,
+          discount,
+          appliedCoupon: couponCode,
+          totalAmount: Math.max(0, subtotal - discount + deliveryFee + platformFee + tax),
+        };
+      }
+    }
 
     if (cart.items.length === 0) {
       throw new BadRequestError('Cannot place an order with an empty cart');
     }
 
     const addresses = await this.addressService.getAddresses(userId);
-    const selectedAddress = addresses.find((a) => a.id === input.addressId) || addresses[0];
+    const matchedAddress = addresses.find((a) => a.id === input.addressId) || addresses[0];
+    const selectedAddress = matchedAddress || (input.deliveryAddress
+      ? {
+          id: input.addressId,
+          tag: input.deliveryAddress.tag || 'Home',
+          houseNo: input.deliveryAddress.houseNo || 'Address Line 1',
+          area: input.deliveryAddress.area || 'Local Area',
+          landmark: input.deliveryAddress.landmark || '',
+          city: input.deliveryAddress.city || 'Ranchi',
+          pincode: input.deliveryAddress.pincode || '834001',
+          contactPhone: input.deliveryAddress.contactPhone || '+919999999999',
+          latitude: 23.35,
+          longitude: 85.31,
+          isDefault: true,
+        }
+      : null);
 
     if (!selectedAddress) {
       throw new BadRequestError('Valid delivery address is required');
     }
 
-    const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-    const orderId = `MODAR-${randomSuffix}`;
-
+    const orderId = `MODAR-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const isPaid = input.paymentMethod !== 'COD';
+    const paymentMethodEnum = input.paymentMethod as PaymentMethodType;
 
-    const orderData: OrderClientModel = {
-      id: orderId,
-      items: cart.items.map((i) => ({
-        id: `${i.product.id}_${i.selectedSize}_${i.selectedColor}`,
-        product: {
-          id: i.product.id,
-          name: i.product.name,
-          brand: i.product.brand,
-          sellingPrice: i.unitPrice,
-          originalPrice: i.product.originalPrice,
-          imageUrl: i.product.imageUrl,
+    let orderData: OrderClientModel | null = null;
+
+    try {
+      const userRecord = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+
+      const candidateStoreId = cart.activeShopId || cart.items[0].shopId;
+      const storeRecord = candidateStoreId
+        ? await prisma.store.findUnique({ where: { id: candidateStoreId } })
+        : null;
+
+      if (userRecord && storeRecord) {
+        let dbAddress = await prisma.address.findFirst({
+          where: { id: selectedAddress.id, userId },
+        });
+        if (!dbAddress) {
+          dbAddress = await prisma.address.findFirst({
+            where: { userId },
+            orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+          });
+        }
+        if (!dbAddress) {
+          dbAddress = await prisma.address.create({
+            data: {
+              userId,
+              tag: this.toPrismaAddressTag(selectedAddress.tag),
+              houseNo: selectedAddress.houseNo || 'House 1',
+              area: selectedAddress.area || 'Main Road',
+              landmark: selectedAddress.landmark || null,
+              city: selectedAddress.city || 'City',
+              pincode: selectedAddress.pincode || '000000',
+              contactPhone: selectedAddress.contactPhone || '+919999999999',
+              latitude: typeof selectedAddress.latitude === 'number' ? selectedAddress.latitude : 23.35,
+              longitude: typeof selectedAddress.longitude === 'number' ? selectedAddress.longitude : 85.31,
+              isDefault: true,
+            },
+          });
+        }
+
+        const productIds = Array.from(new Set(cart.items.map((i) => i.product.id)));
+        const existingDbProducts = await prisma.product.findMany({
+          where: { id: { in: productIds } },
+          select: { id: true, name: true, brand: true, imageUrl: true },
+        });
+        const existingProductSet = new Set(existingDbProducts.map((p) => p.id));
+
+        if (productIds.every((id) => existingProductSet.has(id))) {
+          const orderItemsPayload = await Promise.all(
+            cart.items.map(async (item) => {
+              const variantId = await this.resolveOrderVariantId(
+                item.product.id,
+                item.selectedSize,
+                item.selectedColor
+              );
+              return {
+                productId: item.product.id,
+                variantId,
+                productName: item.product.name,
+                brand: item.product.brand || 'Moda Rapid',
+                size: item.selectedSize,
+                color: item.selectedColor,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                totalPrice: item.totalPrice,
+                imageUrl: item.product.imageUrl || '',
+              };
+            })
+          );
+
+          const persisted = await this.orderRepo.createOrder({
+            id: orderId,
+            userId,
+            storeId: storeRecord.id,
+            addressId: dbAddress.id,
+            subtotal: cart.subtotal,
+            deliveryFee: cart.deliveryFee,
+            platformFee: cart.platformFee,
+            tax: cart.tax,
+            discount: cart.discount,
+            totalAmount: cart.totalAmount,
+            paymentMethod: paymentMethodEnum,
+            isPaid,
+            orderStatus: 'ORDER_PLACED',
+            estimatedDeliveryMinutes: 25,
+            items: orderItemsPayload,
+          });
+
+          logger.info(`Order '${orderId}' persisted in PostgreSQL for store '${storeRecord.name}' (${storeRecord.id})`);
+          orderData = this.mapToClientModel(persisted);
+
+          // Notify store owner in Vendor App
+          const vendorId =
+            storeRecord.vendorId ||
+            (await prisma.vendor.findFirst({ where: { storeId: storeRecord.id }, select: { id: true } }))?.id;
+          if (vendorId) {
+            await this.vendorNotificationService.createNotification({
+              vendorId,
+              title: 'New Order Received!',
+              message: `Order #${orderId} for ₹${Math.round(cart.totalAmount)} (${orderItemsPayload.length} item${orderItemsPayload.length > 1 ? 's' : ''}) received for ${storeRecord.name}.`,
+              type: 'order',
+              orderId,
+            });
+          }
+        }
+      }
+    } catch (e) {
+      logger.warn(`PostgreSQL createOrder fallback for user ${userId}: ${(e as Error)?.message || e}`);
+    }
+
+    if (!orderData) {
+      orderData = {
+        id: orderId,
+        items: cart.items.map((i) => ({
+          id: `${i.product.id}_${i.selectedSize}_${i.selectedColor}`,
+          product: {
+            id: i.product.id,
+            name: i.product.name,
+            brand: i.product.brand,
+            sellingPrice: i.unitPrice,
+            originalPrice: i.product.originalPrice,
+            imageUrl: i.product.imageUrl,
+            shopId: i.shopId,
+            shopName: i.shopName,
+          },
+          selectedSize: i.selectedSize,
+          selectedColor: i.selectedColor,
+          quantity: i.quantity,
           shopId: i.shopId,
           shopName: i.shopName,
+          unitPrice: i.unitPrice,
+          totalPrice: i.totalPrice,
+        })),
+        shopId: cart.activeShopId || 's1',
+        shopName: cart.activeShopName || 'Style Studio',
+        deliveryAddress: {
+          id: selectedAddress.id,
+          tag: selectedAddress.tag,
+          houseNo: selectedAddress.houseNo,
+          area: selectedAddress.area,
+          landmark: selectedAddress.landmark,
+          city: selectedAddress.city,
+          pincode: selectedAddress.pincode,
+          contactPhone: selectedAddress.contactPhone,
+          displayAddress: `${selectedAddress.houseNo}, ${selectedAddress.area}, ${selectedAddress.city}`,
         },
-        selectedSize: i.selectedSize,
-        selectedColor: i.selectedColor,
-        quantity: i.quantity,
-        shopId: i.shopId,
-        shopName: i.shopName,
-        unitPrice: i.unitPrice,
-        totalPrice: i.totalPrice,
-      })),
-      shopId: cart.activeShopId || 's1',
-      shopName: cart.activeShopName || 'Style Studio',
-      deliveryAddress: {
-        id: selectedAddress.id,
-        tag: selectedAddress.tag,
-        houseNo: selectedAddress.houseNo,
-        area: selectedAddress.area,
-        landmark: selectedAddress.landmark,
-        city: selectedAddress.city,
-        pincode: selectedAddress.pincode,
-        contactPhone: selectedAddress.contactPhone,
-        displayAddress: `${selectedAddress.houseNo}, ${selectedAddress.area}, ${selectedAddress.city}`,
-      },
-      subtotal: cart.subtotal,
-      deliveryFee: cart.deliveryFee,
-      platformFee: cart.platformFee,
-      tax: cart.tax,
-      discount: cart.discount,
-      totalAmount: cart.totalAmount,
-      paymentMethod:
-        input.paymentMethod === 'UPI'
-          ? 'Online Payment (UPI)'
-          : input.paymentMethod === 'COD'
-          ? 'Cash on Delivery'
-          : input.paymentMethod,
-      isPaid,
-      orderStatus: 'ORDER_PLACED',
-      stepIndex: 1,
-      placedAt: new Date().toISOString(),
-      estimatedDeliveryMinutes: 25,
-    };
+        subtotal: cart.subtotal,
+        deliveryFee: cart.deliveryFee,
+        platformFee: cart.platformFee,
+        tax: cart.tax,
+        discount: cart.discount,
+        totalAmount: cart.totalAmount,
+        paymentMethod:
+          input.paymentMethod === 'UPI'
+            ? 'Online Payment (UPI)'
+            : input.paymentMethod === 'COD'
+            ? 'Cash on Delivery'
+            : input.paymentMethod,
+        isPaid,
+        orderStatus: 'ORDER_PLACED',
+        stepIndex: 1,
+        placedAt: new Date().toISOString(),
+        estimatedDeliveryMinutes: 25,
+      };
 
-    // Store in-memory for immediate client fallback
-    const userOrders = OrderService.localOrders.get(userId) || [];
-    OrderService.localOrders.set(userId, [orderData, ...userOrders]);
+      // Store in-memory only when DB persistence wasn't used
+      const userOrders = OrderService.localOrders.get(userId) || [];
+      OrderService.localOrders.set(userId, [orderData, ...userOrders]);
+    }
 
     // Clear cart upon order creation
     await this.cartService.clearCart(userId);
@@ -255,7 +511,7 @@ export class OrderService {
     // Initiate payment intent
     const paymentResult = await this.paymentService.initiatePayment({
       orderId,
-      paymentMethod: input.paymentMethod as any,
+      paymentMethod: paymentMethodEnum,
       amount: cart.totalAmount,
     });
 
@@ -431,6 +687,21 @@ export class OrderService {
 
     try {
       await this.orderRepo.updateStatus(orderId, 'CANCELLED' as OrderStatusEnum, input.reason);
+      const dbOrder = await this.orderRepo.findById(orderId);
+      if (dbOrder?.storeId) {
+        const vendorId =
+          dbOrder.store?.vendorId ||
+          (await prisma.vendor.findFirst({ where: { storeId: dbOrder.storeId }, select: { id: true } }))?.id;
+        if (vendorId) {
+          await this.vendorNotificationService.createNotification({
+            vendorId,
+            title: `Order #${orderId} Cancelled`,
+            message: `Customer cancelled order #${orderId}. Reason: ${input.reason}`,
+            type: 'order',
+            orderId,
+          });
+        }
+      }
     } catch {
       // offline fallback
     }
@@ -454,6 +725,12 @@ export class OrderService {
     const userOrders = OrderService.localOrders.get(userId) || [];
     const updatedList = userOrders.map((o) => (o.id === orderId ? updated : o));
     OrderService.localOrders.set(userId, updatedList);
+
+    try {
+      await this.orderRepo.updateReturnStatus(orderId, returnStatus);
+    } catch {
+      // offline fallback
+    }
 
     return updated;
   }

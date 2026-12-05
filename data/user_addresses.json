@@ -69,5 +69,20 @@
       "longitude": 85.3114336,
       "isDefault": true
     }
+  ],
+  "6d476a97-bf1b-4f52-8f2c-8d3916d6cc44": [
+    {
+      "id": "853bda56-5953-4c73-bde7-b22ced3b8a7d",
+      "tag": "Home",
+      "houseNo": "42-A",
+      "area": "Lalpur",
+      "landmark": "",
+      "city": "Ranchi",
+      "pincode": "834001",
+      "contactPhone": "+919801988366",
+      "latitude": 23.37,
+      "longitude": 85.33,
+      "isDefault": true
+    }
   ]
 }

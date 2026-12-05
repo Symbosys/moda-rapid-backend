@@ -1,4 +1,5 @@
-import { CartRepository, CartWithItems } from './cart.repository';
+import { prisma } from '../../config/database';
+import { CartRepository } from './cart.repository';
 import { ProductService, ProductClientModel } from '../products/product.service';
 import { CouponService } from '../coupons/coupon.service';
 import { AddCartItemInput, UpdateCartItemQuantityInput } from './cart.validator';
@@ -140,6 +141,39 @@ export class CartService {
     }
   }
 
+  private async resolveVariantId(
+    productId: string,
+    size: string,
+    color: string
+  ): Promise<string | null> {
+    try {
+      const variants = await prisma.productVariant.findMany({
+        where: { productId, isActive: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (variants.length === 0) return null;
+
+      const targetSize = size.trim().toLowerCase();
+      const targetColor = color.trim().toLowerCase();
+      const exact = variants.find(
+        (v) =>
+          v.size.trim().toLowerCase() === targetSize &&
+          v.color.trim().toLowerCase() === targetColor
+      );
+      if (exact) return exact.id;
+
+      const bySize = variants.find((v) => v.size.trim().toLowerCase() === targetSize);
+      if (bySize) return bySize.id;
+
+      const byColor = variants.find((v) => v.color.trim().toLowerCase() === targetColor);
+      if (byColor) return byColor.id;
+
+      return variants[0].id;
+    } catch {
+      return null;
+    }
+  }
+
   async addItem(userId: string, input: AddCartItemInput): Promise<CartStateResponse> {
     const product = await this.productService.getProductById(input.productId);
     const currentCart = await this.getCart(userId);
@@ -163,6 +197,25 @@ export class CartService {
       }
       // User opted to replace cart
       await this.clearCart(userId);
+    }
+
+    try {
+      const variantId = await this.resolveVariantId(product.id, input.size, input.color);
+      if (variantId && product.shopId) {
+        const dbCart = await this.cartRepo.getOrCreateCart(userId);
+        await this.cartRepo.setStore(dbCart.id, product.shopId);
+        await this.cartRepo.upsertCartItem(
+          dbCart.id,
+          product.id,
+          variantId,
+          input.quantity,
+          product.sellingPrice
+        );
+        CartService.localSessionCarts.delete(userId);
+        return await this.getCart(userId);
+      }
+    } catch {
+      // Fallback to in-memory session cart if DB write is unavailable
     }
 
     const itemId = `${product.id}_${input.size}_${input.color}`;
@@ -210,6 +263,27 @@ export class CartService {
     userId: string,
     input: UpdateCartItemQuantityInput
   ): Promise<CartStateResponse> {
+    try {
+      const dbCart = await this.cartRepo.findByUserId(userId);
+      if (dbCart && dbCart.items.length > 0) {
+        const matched = dbCart.items.find(
+          (item) =>
+            item.id === input.itemId ||
+            `${item.productId}_${item.variant.size}_${item.variant.color}` === input.itemId
+        );
+        if (matched) {
+          await this.cartRepo.updateItemQuantity(matched.id, input.quantity);
+          if (input.quantity <= 0 && dbCart.items.length === 1) {
+            await this.cartRepo.clearCartItems(dbCart.id);
+          }
+          CartService.localSessionCarts.delete(userId);
+          return await this.getCart(userId);
+        }
+      }
+    } catch {
+      // Fallback to in-memory session cart
+    }
+
     const currentCart = await this.getCart(userId);
 
     let updatedItems: CartItemClientModel[];
@@ -267,12 +341,34 @@ export class CartService {
 
     const { discountAmount } = this.couponService.calculateDiscount(code, currentCart.subtotal);
 
+    try {
+      const dbCart = await this.cartRepo.findByUserId(userId);
+      if (dbCart) {
+        await this.cartRepo.setCoupon(dbCart.id, code.toUpperCase(), discountAmount);
+        CartService.localSessionCarts.delete(userId);
+        return await this.getCart(userId);
+      }
+    } catch {
+      // Fallback to in-memory session cart
+    }
+
     const state = this.computePriceBreakdown(currentCart.items, code.toUpperCase(), discountAmount);
     CartService.localSessionCarts.set(userId, state);
     return state;
   }
 
   async removeCoupon(userId: string): Promise<CartStateResponse> {
+    try {
+      const dbCart = await this.cartRepo.findByUserId(userId);
+      if (dbCart) {
+        await this.cartRepo.setCoupon(dbCart.id, null, 0);
+        CartService.localSessionCarts.delete(userId);
+        return await this.getCart(userId);
+      }
+    } catch {
+      // Fallback to in-memory session cart
+    }
+
     const currentCart = await this.getCart(userId);
     const state = this.computePriceBreakdown(currentCart.items, null, 0);
     CartService.localSessionCarts.set(userId, state);

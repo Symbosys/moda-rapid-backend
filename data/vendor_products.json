@@ -739,5 +739,136 @@
         "updatedAt": "2026-11-30T06:54:04.945Z"
       }
     }
+  ],
+  "store_1796452809127": [
+    {
+      "id": "prod_1796452809230",
+      "storeId": "store_1796452809127",
+      "categoryId": "cat_men",
+      "name": "Order Sync Linen Shirt",
+      "brand": "Moda Test",
+      "description": "",
+      "sellingPrice": 899,
+      "originalPrice": 1299,
+      "discountPercent": 31,
+      "imageUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1/sample.jpg",
+      "galleryUrls": [
+        "https://res.cloudinary.com/wovajtme/image/upload/v1/sample.jpg"
+      ],
+      "isExpressDelivery": true,
+      "deliveryEta": "25 mins",
+      "isActive": true,
+      "variants": [
+        {
+          "id": "var_prod_1796452809230_0",
+          "productId": "prod_1796452809230",
+          "size": "M",
+          "color": "Black",
+          "stockQuantity": 10,
+          "sku": "TEST-SKU-1796452809201",
+          "isActive": true
+        }
+      ],
+      "createdAt": "2026-12-05T06:40:09.231Z",
+      "updatedAt": "2026-12-05T06:40:09.231Z"
+    }
+  ],
+  "9af34bd6-663a-4089-818e-fabd59d7d7c9": [
+    {
+      "id": "86511b15-a0a3-48b1-80e9-6c3b1b31d95a",
+      "storeId": "9af34bd6-663a-4089-818e-fabd59d7d7c9",
+      "categoryId": "cat_men",
+      "name": "Order Sync Linen Shirt",
+      "brand": "Moda Test",
+      "description": null,
+      "sellingPrice": "899",
+      "originalPrice": "1299",
+      "discountPercent": 31,
+      "imageUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1/sample.jpg",
+      "galleryUrls": [
+        "https://res.cloudinary.com/wovajtme/image/upload/v1/sample.jpg"
+      ],
+      "deliveryEta": "25 mins",
+      "isExpressDelivery": true,
+      "isActive": true,
+      "rating": 4.5,
+      "reviewCount": 0,
+      "createdAt": "2026-12-05T06:40:36.771Z",
+      "updatedAt": "2026-12-05T06:40:36.771Z",
+      "variants": [
+        {
+          "id": "313a018d-5cf7-46cd-a23e-8c81da254fee",
+          "productId": "86511b15-a0a3-48b1-80e9-6c3b1b31d95a",
+          "size": "M",
+          "color": "Black",
+          "stockQuantity": 10,
+          "sku": "TEST-SKU-1796452836750",
+          "isActive": true,
+          "createdAt": "2026-12-05T06:40:36.771Z",
+          "updatedAt": "2026-12-05T06:40:36.771Z"
+        }
+      ],
+      "category": {
+        "id": "cat_men",
+        "name": "Men",
+        "slug": "men",
+        "icon": "👔",
+        "imageUrl": "assets/images/cat_avatar_men.png",
+        "parentId": null,
+        "sortOrder": 1,
+        "isActive": true,
+        "createdAt": "2026-11-30T06:54:04.923Z",
+        "updatedAt": "2026-11-30T06:54:04.923Z"
+      }
+    }
+  ],
+  "e0de08e3-aeb7-4884-8c5a-5682cfe33ba9": [
+    {
+      "id": "2822b47d-6f2b-4929-8e9f-18c17d556b05",
+      "storeId": "e0de08e3-aeb7-4884-8c5a-5682cfe33ba9",
+      "categoryId": "cat_men",
+      "name": "Order Sync Linen Shirt",
+      "brand": "Moda Test",
+      "description": null,
+      "sellingPrice": "899",
+      "originalPrice": "1299",
+      "discountPercent": 31,
+      "imageUrl": "https://res.cloudinary.com/wovajtme/image/upload/v1/sample.jpg",
+      "galleryUrls": [
+        "https://res.cloudinary.com/wovajtme/image/upload/v1/sample.jpg"
+      ],
+      "deliveryEta": "25 mins",
+      "isExpressDelivery": true,
+      "isActive": true,
+      "rating": 4.5,
+      "reviewCount": 0,
+      "createdAt": "2026-12-05T06:43:08.735Z",
+      "updatedAt": "2026-12-05T06:43:08.735Z",
+      "variants": [
+        {
+          "id": "cc4c9f38-1849-4344-83f2-45f648c6b637",
+          "productId": "2822b47d-6f2b-4929-8e9f-18c17d556b05",
+          "size": "M",
+          "color": "Black",
+          "stockQuantity": 10,
+          "sku": "TEST-SKU-1796452988715",
+          "isActive": true,
+          "createdAt": "2026-12-05T06:43:08.735Z",
+          "updatedAt": "2026-12-05T06:43:08.735Z"
+        }
+      ],
+      "category": {
+        "id": "cat_men",
+        "name": "Men",
+        "slug": "men",
+        "icon": "👔",
+        "imageUrl": "assets/images/cat_avatar_men.png",
+        "parentId": null,
+        "sortOrder": 1,
+        "isActive": true,
+        "createdAt": "2026-11-30T06:54:04.923Z",
+        "updatedAt": "2026-11-30T06:54:04.923Z"
+      }
+    }
   ]
 }

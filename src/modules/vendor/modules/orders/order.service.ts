@@ -1,4 +1,5 @@
 import { OrderStatusEnum } from '@prisma/client';
+import { prisma } from '../../../../config/database';
 import { OrderStatusStepMap, OrderStatusType } from '../../../../common/constants/order-status';
 import { BadRequestError, NotFoundError } from '../../../../common/errors/app-error';
 import { logger } from '../../../../common/utils/logger';
@@ -10,10 +11,15 @@ import { VendorOrderRepository } from './order.repository';
 import { UpdateVendorOrderStatusInput, VendorOrderQueryInput } from './order.validator';
 
 type VendorOrderRecord = Record<string, unknown> & {
+  id?: string;
   orderStatus?: string;
   placedAt?: string | Date;
   totalAmount?: unknown;
   items?: Array<{ productName?: string; quantity?: number; totalPrice?: number }>;
+  user?: { fullName?: string | null; phoneNumber?: string | null } | null;
+  deliveryAddress?: { contactPhone?: string | null } | null;
+  store?: { id?: string; name?: string | null } | null;
+  storeId?: string;
 };
 
 export class VendorOrderService {
@@ -24,12 +30,69 @@ export class VendorOrderService {
     private readonly notificationService: VendorNotificationService = new VendorNotificationService()
   ) {}
 
-  private async resolveStoreId(vendorId: string, queryStoreId?: string): Promise<string | null> {
-    if (queryStoreId && queryStoreId.trim().length > 0) {
-      return queryStoreId.trim();
+  private formatOrderRecord(raw: VendorOrderRecord): VendorOrderRecord {
+    const customerName =
+      (raw.customerName as string | undefined) ||
+      raw.user?.fullName ||
+      raw.user?.phoneNumber ||
+      raw.deliveryAddress?.contactPhone ||
+      'Customer';
+
+    return {
+      ...raw,
+      orderNumber: (raw.orderNumber as string | undefined) || raw.id,
+      storeId: raw.storeId || raw.store?.id,
+      storeName: (raw.storeName as string | undefined) || raw.store?.name || undefined,
+      customerName,
+      customer: raw.customer || raw.user || undefined,
+    };
+  }
+
+  private async getVendorOwnedStoreIds(vendorId: string): Promise<string[]> {
+    const [ownedStores, vendor] = await Promise.all([
+      prisma.store.findMany({
+        where: { vendorId },
+        select: { id: true },
+      }),
+      this.vendorRepo.findById(vendorId),
+    ]);
+
+    const ids = new Set<string>(ownedStores.map((s) => s.id));
+    if (vendor?.storeId) {
+      ids.add(vendor.storeId);
     }
-    const vendor = await this.vendorRepo.findById(vendorId);
-    return vendor?.storeId || null;
+    return Array.from(ids);
+  }
+
+  private filterByDate(
+    orders: VendorOrderRecord[],
+    query?: Partial<VendorOrderQueryInput>
+  ): VendorOrderRecord[] {
+    if (!query?.dateFilter || query.dateFilter === 'all') {
+      return orders;
+    }
+
+    const now = new Date();
+    let start: Date;
+    let end: Date = now;
+
+    if (query.dateFilter === 'today') {
+      start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    } else if (query.dateFilter === '7d') {
+      start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (query.dateFilter === '30d') {
+      start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    } else if (query.dateFilter === 'custom' && query.startDate && query.endDate) {
+      start = new Date(query.startDate);
+      end = new Date(query.endDate);
+    } else {
+      start = new Date(0);
+    }
+
+    return orders.filter((o) => {
+      const placed = new Date(String(o.placedAt));
+      return placed >= start && placed <= end;
+    });
   }
 
   async getStoreOrders(
@@ -42,64 +105,78 @@ export class VendorOrderService {
 
     let orders: VendorOrderRecord[] = [];
     try {
-      orders = (await this.orderRepo.findByStoreId(storeId, normalizedStatus)) as unknown as VendorOrderRecord[];
+      const rawOrders = (await this.orderRepo.findByStoreId(
+        storeId,
+        normalizedStatus
+      )) as unknown as VendorOrderRecord[];
+      orders = rawOrders.map((o) => this.formatOrderRecord(o));
     } catch (e) {
       logger.warn(`PostgreSQL vendor orders query warning for store ${storeId}: ${(e as Error)?.message || e}`);
       return [];
     }
 
-    if (query?.dateFilter && query.dateFilter !== 'all') {
-      const now = new Date();
-      let start: Date;
-      let end: Date = now;
-
-      if (query.dateFilter === 'today') {
-        start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      } else if (query.dateFilter === '7d') {
-        start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      } else if (query.dateFilter === '30d') {
-        start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      } else if (query.dateFilter === 'custom' && query.startDate && query.endDate) {
-        start = new Date(query.startDate);
-        end = new Date(query.endDate);
-      } else {
-        start = new Date(0);
-      }
-
-      orders = orders.filter((o) => {
-        const placed = new Date(String(o.placedAt));
-        return placed >= start && placed <= end;
-      });
-    }
-
-    return orders;
+    return this.filterByDate(orders, query);
   }
 
   async getVendorOrders(vendorId: string, query: VendorOrderQueryInput) {
-    const storeId = await this.resolveStoreId(vendorId, query.storeId);
-    if (!storeId) {
+    const ownedStoreIds = await this.getVendorOwnedStoreIds(vendorId);
+    if (ownedStoreIds.length === 0) {
       return [];
     }
 
-    const all = await this.getStoreOrders(storeId, query.status, query);
+    const requestedStore = query.storeId?.trim();
+    const targetStoreIds =
+      requestedStore && requestedStore.toUpperCase() !== 'ALL'
+        ? ownedStoreIds.includes(requestedStore)
+          ? [requestedStore]
+          : []
+        : ownedStoreIds;
+
+    if (targetStoreIds.length === 0) {
+      return [];
+    }
+
+    const normalizedStatus =
+      query.status && query.status.toUpperCase() !== 'ALL'
+        ? query.status.toUpperCase()
+        : undefined;
+
+    let orders: VendorOrderRecord[] = [];
+    try {
+      const rawOrders = (await this.orderRepo.findByStoreIds(
+        targetStoreIds,
+        normalizedStatus
+      )) as unknown as VendorOrderRecord[];
+      orders = rawOrders.map((o) => this.formatOrderRecord(o));
+    } catch (e) {
+      logger.warn(`PostgreSQL vendor orders query warning for vendor ${vendorId}: ${(e as Error)?.message || e}`);
+      return [];
+    }
+
+    const filtered = this.filterByDate(orders, query);
     const offset = (query.page - 1) * query.limit;
-    return all.slice(offset, offset + query.limit);
+    return filtered.slice(offset, offset + query.limit);
   }
 
   async getOrderDetails(vendorId: string, orderId: string, queryStoreId?: string) {
-    const storeId = await this.resolveStoreId(vendorId, queryStoreId);
-    if (!storeId) {
+    const ownedStoreIds = await this.getVendorOwnedStoreIds(vendorId);
+    if (ownedStoreIds.length === 0) {
       throw new BadRequestError('Vendor has not registered a store yet.');
     }
 
+    const allowedStoreIds =
+      queryStoreId && queryStoreId.trim().length > 0 && ownedStoreIds.includes(queryStoreId.trim())
+        ? [queryStoreId.trim()]
+        : ownedStoreIds;
+
     try {
-      const order = await this.orderRepo.findById(orderId, storeId);
-      if (order) return order;
+      const order = await this.orderRepo.findById(orderId, allowedStoreIds);
+      if (order) return this.formatOrderRecord(order as unknown as VendorOrderRecord);
     } catch {
       // ignore and throw NotFoundError below
     }
 
-    throw new NotFoundError(`Order '${orderId}' not found for store '${storeId}'`);
+    throw new NotFoundError(`Order '${orderId}' not found for your store`);
   }
 
   async updateOrderStatus(
@@ -108,12 +185,17 @@ export class VendorOrderService {
     input: UpdateVendorOrderStatusInput,
     queryStoreId?: string
   ) {
-    const storeId = await this.resolveStoreId(vendorId, queryStoreId);
-    if (!storeId) {
+    const ownedStoreIds = await this.getVendorOwnedStoreIds(vendorId);
+    if (ownedStoreIds.length === 0) {
       throw new BadRequestError('Vendor has not registered a store yet.');
     }
 
-    const existing = await this.orderRepo.findById(orderId, storeId);
+    const allowedStoreIds =
+      queryStoreId && queryStoreId.trim().length > 0 && ownedStoreIds.includes(queryStoreId.trim())
+        ? [queryStoreId.trim()]
+        : ownedStoreIds;
+
+    const existing = await this.orderRepo.findById(orderId, allowedStoreIds);
     if (!existing) {
       throw new NotFoundError(`Order '${orderId}' not found for your store`);
     }
@@ -148,6 +230,6 @@ export class VendorOrderService {
       });
     }
 
-    return updated;
+    return this.formatOrderRecord(updated as unknown as VendorOrderRecord);
   }
 }

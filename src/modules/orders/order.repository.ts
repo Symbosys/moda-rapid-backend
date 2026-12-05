@@ -1,5 +1,5 @@
 import { prisma } from '../../config/database';
-import { Order, OrderItem, Address, Store, OrderAssignment, DeliveryPartner, OrderStatusEnum } from '@prisma/client';
+import { Order, OrderItem, Address, Store, OrderAssignment, DeliveryPartner, OrderStatusEnum, PaymentMethodType } from '@prisma/client';
 
 export type OrderWithRelations = Order & {
   store: Store;
@@ -20,7 +20,7 @@ export class OrderRepository {
     tax: number;
     discount: number;
     totalAmount: number;
-    paymentMethod: any;
+    paymentMethod: PaymentMethodType;
     isPaid: boolean;
     orderStatus: OrderStatusEnum;
     estimatedDeliveryMinutes: number;
@@ -37,26 +37,60 @@ export class OrderRepository {
       imageUrl: string;
     }[];
   }): Promise<OrderWithRelations> {
-    return prisma.order.create({
-      data: {
-        id: data.id,
-        userId: data.userId,
-        storeId: data.storeId,
-        addressId: data.addressId,
-        subtotal: data.subtotal,
-        deliveryFee: data.deliveryFee,
-        platformFee: data.platformFee,
-        tax: data.tax,
-        discount: data.discount,
-        totalAmount: data.totalAmount,
-        paymentMethod: data.paymentMethod,
-        isPaid: data.isPaid,
-        orderStatus: data.orderStatus,
-        estimatedDeliveryMinutes: data.estimatedDeliveryMinutes,
-        items: {
-          create: data.items,
+    return prisma.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          id: data.id,
+          userId: data.userId,
+          storeId: data.storeId,
+          addressId: data.addressId,
+          subtotal: data.subtotal,
+          deliveryFee: data.deliveryFee,
+          platformFee: data.platformFee,
+          tax: data.tax,
+          discount: data.discount,
+          totalAmount: data.totalAmount,
+          paymentMethod: data.paymentMethod,
+          isPaid: data.isPaid,
+          orderStatus: data.orderStatus,
+          estimatedDeliveryMinutes: data.estimatedDeliveryMinutes,
+          items: {
+            create: data.items,
+          },
         },
-      },
+        include: {
+          store: true,
+          deliveryAddress: true,
+          items: true,
+          assignment: {
+            include: { partner: true },
+          },
+        },
+      });
+
+      for (const item of data.items) {
+        const variant = await tx.productVariant.findUnique({
+          where: { id: item.variantId },
+          select: { stockQuantity: true },
+        });
+        if (variant) {
+          await tx.productVariant.update({
+            where: { id: item.variantId },
+            data: {
+              stockQuantity: Math.max(0, variant.stockQuantity - item.quantity),
+            },
+          });
+        }
+      }
+
+      return created;
+    });
+  }
+
+  async updateReturnStatus(orderId: string, returnStatus: string): Promise<OrderWithRelations> {
+    return prisma.order.update({
+      where: { id: orderId },
+      data: { returnStatus },
       include: {
         store: true,
         deliveryAddress: true,

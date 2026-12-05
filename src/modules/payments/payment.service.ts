@@ -22,6 +22,27 @@ export class PaymentService {
   }
 
   async initiatePayment(input: InitiatePaymentInput) {
+    try {
+      const existingPayments = await this.paymentRepo.findByOrderId(input.orderId);
+      const pendingExisting = existingPayments.find(
+        (p) => p.paymentMethod === input.paymentMethod && p.status === 'PENDING'
+      );
+      if (pendingExisting) {
+        return {
+          orderId: input.orderId,
+          paymentMethod: input.paymentMethod,
+          gatewayOrderId: pendingExisting.gatewayOrderId || `gw_${input.orderId}`,
+          amount: input.amount,
+          intent: {
+            gatewayOrderId: pendingExisting.gatewayOrderId || `gw_${input.orderId}`,
+            amount: input.amount,
+          },
+        };
+      }
+    } catch {
+      // Continue generating intent if DB read is unavailable
+    }
+
     let intent: unknown;
     let gatewayOrderId = `gw_${input.orderId}_${Date.now()}`;
 
