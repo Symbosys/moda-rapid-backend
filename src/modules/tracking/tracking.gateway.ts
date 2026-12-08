@@ -20,6 +20,43 @@ export class TrackingGateway {
         }
       });
 
+      // Rider joins personal partner room to receive live dispatch pings
+      socket.on('join_partner_room', (data: { partnerId?: string }) => {
+        const partnerId = data?.partnerId?.trim();
+        if (!partnerId) return;
+        const room = `partner:${partnerId}`;
+        socket.join(room);
+        socket.emit('partner_room_joined', { room, connected: true });
+      });
+
+      // Rider streams live GPS coordinates for an active order
+      socket.on(
+        'partner:location_update',
+        (data: {
+          orderId?: string;
+          latitude?: number;
+          longitude?: number;
+          bearing?: number;
+          timestamp?: string;
+        }) => {
+          const orderId = data?.orderId?.trim();
+          if (
+            !orderId ||
+            typeof data.latitude !== 'number' ||
+            typeof data.longitude !== 'number'
+          ) {
+            return;
+          }
+          socket.to(`order:${orderId}`).emit('partner:location_update', {
+            orderId,
+            latitude: data.latitude,
+            longitude: data.longitude,
+            bearing: data.bearing ?? 0,
+            timestamp: data.timestamp || new Date().toISOString(),
+          });
+        }
+      );
+
       socket.on('disconnect', () => {
         logger.info(`WebSocket Client disconnected: ${socket.id}`);
       });
@@ -45,6 +82,14 @@ export class TrackingGateway {
       latitude,
       longitude,
       bearing,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  static emitDispatchOffer(partnerId: string, payload: Record<string, unknown>): void {
+    if (!this.io) return;
+    this.io.to(`partner:${partnerId}`).emit('delivery:new_request', {
+      ...payload,
       timestamp: new Date().toISOString(),
     });
   }

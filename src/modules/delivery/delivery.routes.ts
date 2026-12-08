@@ -18,6 +18,7 @@ import {
   VerifyDeliveryOtpSchema,
 } from './delivery.validator';
 import { deliveryUploadRoutes } from './modules/upload/upload.routes';
+import { deliveryOrderRoutes } from './modules/orders/order.routes';
 
 const router = Router();
 const controller = new DeliveryController();
@@ -122,6 +123,7 @@ router.get(
   asyncHandler(controller.getDashboard)
 );
 
+router.use('/orders', deliveryOrderRoutes);
 router.use('/upload', deliveryUploadRoutes);
 
 export const deliveryRoutes = router;
