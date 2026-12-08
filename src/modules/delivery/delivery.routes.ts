@@ -19,6 +19,8 @@ import {
 } from './delivery.validator';
 import { deliveryUploadRoutes } from './modules/upload/upload.routes';
 import { deliveryOrderRoutes } from './modules/orders/order.routes';
+import { deliveryEarningsRoutes } from './modules/earnings/earnings.routes';
+import { deliveryNotificationRoutes } from './modules/notifications/notification.routes';
 
 const router = Router();
 const controller = new DeliveryController();
@@ -124,6 +126,8 @@ router.get(
 );
 
 router.use('/orders', deliveryOrderRoutes);
+router.use('/earnings', deliveryEarningsRoutes);
+router.use('/notifications', deliveryNotificationRoutes);
 router.use('/upload', deliveryUploadRoutes);
 
 export const deliveryRoutes = router;

@@ -220,13 +220,62 @@ async function seed() {
       phone: '+919811122334',
       rating: 4.9,
       vehicleNumber: 'DL 03 AB 4591',
+      cityZone: 'Ranchi',
       avatar: '🛵',
       latitude: 28.5610,
       longitude: 77.2045,
       isOnline: true,
       isAvailable: true,
+      kycStatus: 'VERIFIED',
     },
   });
+
+  const dpWallet = await prisma.deliveryWallet.upsert({
+    where: { partnerId: 'dp_1' },
+    update: {},
+    create: {
+      partnerId: 'dp_1',
+      availableBalance: 1480.0,
+      totalEarned: 16850.0,
+      todayEarnings: 640.0,
+      totalWithdrawn: 15370.0,
+    },
+  });
+
+  const existingDpTxns = await prisma.deliveryWalletTransaction.count({
+    where: { partnerId: 'dp_1' },
+  });
+  if (existingDpTxns === 0) {
+    await prisma.deliveryWalletTransaction.create({
+      data: {
+        walletId: dpWallet.id,
+        partnerId: 'dp_1',
+        orderId: 'MODAR-90388',
+        type: 'EARNING',
+        status: 'COMPLETED',
+        title: 'Order #MODAR-90388 Payout',
+        subtitle: 'Base ₹60 + Surge ₹10 • Prepaid',
+        amount: 70.0,
+        isCredit: true,
+        referenceNumber: 'DLV-MODAR-90388',
+      },
+    });
+  }
+
+  const existingDpNotifs = await prisma.deliveryNotification.count({
+    where: { partnerId: 'dp_1' },
+  });
+  if (existingDpNotifs === 0) {
+    await prisma.deliveryNotification.create({
+      data: {
+        partnerId: 'dp_1',
+        title: 'KYC Documents Verified',
+        message: 'Your Driving License, Vehicle RC, and UPI payout ID are active.',
+        category: 'system',
+        isRead: false,
+      },
+    });
+  }
 
   // 5. Seed Coupons
   console.log('🏷️ Seeding Coupons...');
