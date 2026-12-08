@@ -6,6 +6,7 @@ export interface TokenPayload {
   userId: string;
   phoneNumber: string;
   role: string;
+  partnerId?: string;
 }
 
 export class JwtUtil {

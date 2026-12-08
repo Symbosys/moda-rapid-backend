@@ -18,6 +18,7 @@ import { trackingRoutes } from '../modules/tracking/tracking.routes';
 import { notificationRoutes } from '../modules/notifications/notification.routes';
 import { supportRoutes } from '../modules/support/support.routes';
 import { vendorRoutes } from '../modules/vendor/vendor.routes';
+import { deliveryRoutes } from '../modules/delivery/delivery.routes';
 
 const router = Router();
 
@@ -54,5 +55,8 @@ router.use('/support', supportRoutes);
 
 // Vendor & Merchant Module (Multi-Module Subsystem)
 router.use('/vendor', vendorRoutes);
+
+// Delivery Partner Module (Multi-Module Subsystem)
+router.use('/delivery', deliveryRoutes);
 
 export const apiRouter = router;

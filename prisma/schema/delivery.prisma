@@ -1,20 +1,163 @@
-model DeliveryPartner {
-  id            String            @id @default(uuid())
-  name          String            @db.VarChar(100)
-  phone         String            @db.VarChar(15)
-  rating        Float             @default(4.8)
-  vehicleNumber String            @db.VarChar(30)
-  avatar        String            @default("🛵") @db.VarChar(50)
-  latitude      Float?
-  longitude     Float?
-  isOnline      Boolean           @default(true)
-  isAvailable   Boolean           @default(true)
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+enum DeliveryVehicleType {
+  BIKE
+  SCOOTER
+  EV
+  CYCLE
+}
 
-  assignments   OrderAssignment[]
+enum DeliveryKycStatus {
+  NOT_SUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum DeliveryWalletTxnType {
+  EARNING
+  SURGE_BONUS
+  WITHDRAWAL
+  SETTLEMENT
+  ADJUSTMENT
+}
+
+enum DeliveryWalletTxnStatus {
+  PENDING
+  COMPLETED
+  SETTLED
+  FAILED
+}
+
+model DeliveryPartner {
+  id               String                 @id @default(uuid())
+  name             String                 @default("") @db.VarChar(100)
+  phone            String                 @unique @db.VarChar(15)
+  email            String?                @db.VarChar(150)
+  rating           Float                  @default(4.8)
+  acceptanceRate   Int                    @default(96)
+  vehicleType      DeliveryVehicleType    @default(BIKE)
+  vehicleNumber    String                 @default("") @db.VarChar(30)
+  cityZone         String                 @default("Ranchi") @db.VarChar(100)
+  avatar           String                 @default("🛵") @db.VarChar(500)
+  latitude         Float?
+  longitude        Float?
+  isOnline         Boolean                @default(true)
+  isAvailable      Boolean                @default(true)
+  kycStatus        DeliveryKycStatus      @default(NOT_SUBMITTED)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  assignments      OrderAssignment[]
+  otpSessions      DeliveryOtpSession[]
+  kyc              DeliveryKyc?
+  bankAccounts     DeliveryBankAccount[]
+  wallet           DeliveryWallet?
+  notifications    DeliveryNotification[]
+  orderRejections  OrderRejection[]
 
   @@index([isOnline, isAvailable])
+  @@index([cityZone, kycStatus])
+}
+
+model DeliveryOtpSession {
+  id         String           @id @default(uuid())
+  phone      String           @db.VarChar(15)
+  otpHash    String           @db.VarChar(255)
+  attempts   Int              @default(0)
+  isVerified Boolean          @default(false)
+  expiresAt  DateTime
+  createdAt  DateTime         @default(now())
+
+  partnerId  String?
+  partner    DeliveryPartner? @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([phone, isVerified])
+}
+
+model DeliveryKyc {
+  id                   String            @id @default(uuid())
+  partnerId            String            @unique
+  drivingLicenseNumber String            @default("") @db.VarChar(40)
+  rcNumber             String            @default("") @db.VarChar(40)
+  idProofNumber        String            @default("") @db.VarChar(40)
+  dlFrontUrl           String            @default("") @db.VarChar(500)
+  dlBackUrl            String            @default("") @db.VarChar(500)
+  rcImageUrl           String            @default("") @db.VarChar(500)
+  idImageUrl           String            @default("") @db.VarChar(500)
+  status               DeliveryKycStatus @default(PENDING)
+  rejectionReason      String?           @db.VarChar(500)
+  submittedAt          DateTime          @default(now())
+  verifiedAt           DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  partner              DeliveryPartner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+}
+
+model DeliveryBankAccount {
+  id                String          @id @default(uuid())
+  partnerId         String
+  accountHolderName String          @default("") @db.VarChar(120)
+  bankName          String          @default("") @db.VarChar(120)
+  accountNumber     String          @default("") @db.VarChar(30)
+  ifscCode          String          @default("") @db.VarChar(15)
+  upiId             String?         @db.VarChar(100)
+  isPrimary         Boolean         @default(true)
+  isVerified        Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  partner           DeliveryPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId])
+}
+
+model DeliveryWallet {
+  id               String                      @id @default(uuid())
+  partnerId        String                      @unique
+  availableBalance Decimal                     @default(0.00) @db.Decimal(12, 2)
+  totalEarned      Decimal                     @default(0.00) @db.Decimal(12, 2)
+  todayEarnings    Decimal                     @default(0.00) @db.Decimal(12, 2)
+  totalWithdrawn   Decimal                     @default(0.00) @db.Decimal(12, 2)
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+
+  partner          DeliveryPartner             @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  transactions     DeliveryWalletTransaction[]
+}
+
+model DeliveryWalletTransaction {
+  id              String                  @id @default(uuid())
+  walletId        String
+  partnerId       String
+  orderId         String?                 @db.VarChar(100)
+  type            DeliveryWalletTxnType
+  status          DeliveryWalletTxnStatus @default(COMPLETED)
+  title           String                  @db.VarChar(200)
+  subtitle        String?                 @db.VarChar(300)
+  amount          Decimal                 @db.Decimal(12, 2)
+  isCredit        Boolean
+  referenceNumber String?                 @db.VarChar(100)
+  createdAt       DateTime                @default(now())
+
+  wallet          DeliveryWallet          @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId, createdAt])
+  @@index([type])
+}
+
+model DeliveryNotification {
+  id        String          @id @default(uuid())
+  partnerId String
+  title     String          @db.VarChar(200)
+  message   String          @db.VarChar(500)
+  category  String          @default("system") @db.VarChar(40)
+  orderId   String?         @db.VarChar(100)
+  isRead    Boolean         @default(false)
+  createdAt DateTime        @default(now())
+
+  partner   DeliveryPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId, isRead])
 }
 
 model OrderAssignment {
@@ -22,6 +165,12 @@ model OrderAssignment {
   orderId           String          @unique
   deliveryPartnerId String
   status            String          @default("ASSIGNED")
+  deliveryOtp       String          @default("4829") @db.VarChar(6)
+  proofPhotoUrl     String?         @db.VarChar(500)
+  riderEarning      Decimal         @default(55.00) @db.Decimal(10, 2)
+  surgeBonus        Decimal         @default(0.00) @db.Decimal(10, 2)
+  pickupDistanceKm  Float           @default(1.2)
+  dropDistanceKm    Float           @default(2.4)
   assignedAt        DateTime        @default(now())
   pickedUpAt        DateTime?
   deliveredAt       DateTime?
@@ -30,4 +179,18 @@ model OrderAssignment {
   partner           DeliveryPartner @relation(fields: [deliveryPartnerId], references: [id])
 
   @@index([deliveryPartnerId])
+}
+
+model OrderRejection {
+  id        String          @id @default(uuid())
+  orderId   String
+  partnerId String
+  reason    String?         @db.VarChar(255)
+  createdAt DateTime        @default(now())
+
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  partner   DeliveryPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, partnerId])
+  @@index([partnerId])
 }

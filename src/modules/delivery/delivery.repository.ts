@@ -1,0 +1,314 @@
+import {
+  DeliveryBankAccount,
+  DeliveryKyc,
+  DeliveryKycStatus,
+  DeliveryOtpSession,
+  DeliveryPartner,
+  DeliveryVehicleType,
+} from '@prisma/client';
+import { prisma } from '../../config/database';
+
+export type DeliveryPartnerWithDetails = DeliveryPartner & {
+  kyc: DeliveryKyc | null;
+  bankAccounts: DeliveryBankAccount[];
+};
+
+export interface DeliveryOnboardingPersistenceInput {
+  name?: string;
+  email?: string | null;
+  cityZone?: string;
+  avatar?: string;
+  vehicleType?: DeliveryVehicleType;
+  vehicleNumber?: string;
+  drivingLicenseNumber?: string;
+  rcNumber?: string;
+  idProofNumber?: string;
+  dlFrontUrl?: string;
+  dlBackUrl?: string;
+  rcImageUrl?: string;
+  idImageUrl?: string;
+  accountHolderName?: string;
+  bankName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
+  upiId?: string;
+}
+
+const PARTNER_INCLUDE = {
+  kyc: true,
+  bankAccounts: {
+    orderBy: [{ isPrimary: 'desc' as const }, { updatedAt: 'desc' as const }],
+    take: 1,
+  },
+};
+
+export class DeliveryRepository {
+  async pingDatabase(): Promise<boolean> {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async findById(partnerId: string): Promise<DeliveryPartnerWithDetails | null> {
+    return prisma.deliveryPartner.findUnique({
+      where: { id: partnerId },
+      include: PARTNER_INCLUDE,
+    });
+  }
+
+  async findByPhone(phone: string): Promise<DeliveryPartnerWithDetails | null> {
+    return prisma.deliveryPartner.findUnique({
+      where: { phone },
+      include: PARTNER_INCLUDE,
+    });
+  }
+
+  async createOtpSession(
+    phone: string,
+    otpHash: string,
+    expiresAt: Date,
+    partnerId?: string
+  ): Promise<DeliveryOtpSession> {
+    await prisma.deliveryOtpSession.deleteMany({
+      where: { phone, isVerified: false },
+    });
+    return prisma.deliveryOtpSession.create({
+      data: {
+        phone,
+        otpHash,
+        expiresAt,
+        ...(partnerId ? { partnerId } : {}),
+      },
+    });
+  }
+
+  async getActiveOtpSession(phone: string): Promise<DeliveryOtpSession | null> {
+    return prisma.deliveryOtpSession.findFirst({
+      where: {
+        phone,
+        isVerified: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async incrementOtpAttempts(sessionId: string): Promise<void> {
+    await prisma.deliveryOtpSession.update({
+      where: { id: sessionId },
+      data: { attempts: { increment: 1 } },
+    });
+  }
+
+  async markOtpVerified(sessionId: string, partnerId: string): Promise<void> {
+    await prisma.deliveryOtpSession.update({
+      where: { id: sessionId },
+      data: { isVerified: true, partnerId },
+    });
+  }
+
+  async createPartnerWithWallet(phone: string): Promise<DeliveryPartnerWithDetails> {
+    return prisma.$transaction(async (tx) => {
+      const partner = await tx.deliveryPartner.create({
+        data: {
+          phone,
+          name: '',
+          isOnline: false,
+          isAvailable: true,
+          kycStatus: DeliveryKycStatus.NOT_SUBMITTED,
+        },
+      });
+
+      await tx.deliveryWallet.create({
+        data: { partnerId: partner.id },
+      });
+
+      return tx.deliveryPartner.findUniqueOrThrow({
+        where: { id: partner.id },
+        include: PARTNER_INCLUDE,
+      });
+    });
+  }
+
+  async upsertPartnerOnboardingAndDetails(
+    partnerId: string,
+    data: DeliveryOnboardingPersistenceInput,
+    options?: { submitKyc?: boolean }
+  ): Promise<DeliveryPartnerWithDetails> {
+    const submitKyc = options?.submitKyc === true;
+
+    return prisma.$transaction(async (tx) => {
+      const hasKycFields =
+        submitKyc ||
+        Boolean(
+          data.drivingLicenseNumber ||
+            data.rcNumber ||
+            data.idProofNumber ||
+            data.dlFrontUrl ||
+            data.dlBackUrl ||
+            data.rcImageUrl ||
+            data.idImageUrl
+        );
+
+      const hasBankFields = Boolean(
+        data.accountHolderName ||
+          data.bankName ||
+          data.accountNumber ||
+          data.ifscCode ||
+          data.upiId
+      );
+
+      await tx.deliveryPartner.update({
+        where: { id: partnerId },
+        data: {
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.email !== undefined ? { email: data.email } : {}),
+          ...(data.cityZone !== undefined && data.cityZone.length > 0
+            ? { cityZone: data.cityZone }
+            : {}),
+          ...(data.avatar !== undefined ? { avatar: data.avatar } : {}),
+          ...(data.vehicleType !== undefined ? { vehicleType: data.vehicleType } : {}),
+          ...(data.vehicleNumber !== undefined
+            ? { vehicleNumber: data.vehicleNumber }
+            : {}),
+          ...(submitKyc ? { kycStatus: DeliveryKycStatus.PENDING } : {}),
+        },
+      });
+
+      if (hasKycFields) {
+        await tx.deliveryKyc.upsert({
+          where: { partnerId },
+          create: {
+            partnerId,
+            drivingLicenseNumber: data.drivingLicenseNumber ?? '',
+            rcNumber: data.rcNumber ?? '',
+            idProofNumber: data.idProofNumber ?? '',
+            dlFrontUrl: data.dlFrontUrl ?? '',
+            dlBackUrl: data.dlBackUrl ?? '',
+            rcImageUrl: data.rcImageUrl ?? '',
+            idImageUrl: data.idImageUrl ?? '',
+            status: submitKyc
+              ? DeliveryKycStatus.PENDING
+              : DeliveryKycStatus.NOT_SUBMITTED,
+          },
+          update: {
+            ...(data.drivingLicenseNumber !== undefined
+              ? { drivingLicenseNumber: data.drivingLicenseNumber }
+              : {}),
+            ...(data.rcNumber !== undefined ? { rcNumber: data.rcNumber } : {}),
+            ...(data.idProofNumber !== undefined
+              ? { idProofNumber: data.idProofNumber }
+              : {}),
+            ...(data.dlFrontUrl !== undefined ? { dlFrontUrl: data.dlFrontUrl } : {}),
+            ...(data.dlBackUrl !== undefined ? { dlBackUrl: data.dlBackUrl } : {}),
+            ...(data.rcImageUrl !== undefined ? { rcImageUrl: data.rcImageUrl } : {}),
+            ...(data.idImageUrl !== undefined ? { idImageUrl: data.idImageUrl } : {}),
+            ...(submitKyc
+              ? {
+                  status: DeliveryKycStatus.PENDING,
+                  submittedAt: new Date(),
+                  rejectionReason: null,
+                }
+              : {}),
+          },
+        });
+      }
+
+      if (hasBankFields) {
+        const existingBank = await tx.deliveryBankAccount.findFirst({
+          where: { partnerId, isPrimary: true },
+        });
+        if (existingBank) {
+          await tx.deliveryBankAccount.update({
+            where: { id: existingBank.id },
+            data: {
+              ...(data.accountHolderName !== undefined
+                ? { accountHolderName: data.accountHolderName }
+                : {}),
+              ...(data.bankName !== undefined ? { bankName: data.bankName } : {}),
+              ...(data.accountNumber !== undefined
+                ? { accountNumber: data.accountNumber }
+                : {}),
+              ...(data.ifscCode !== undefined ? { ifscCode: data.ifscCode } : {}),
+              ...(data.upiId !== undefined ? { upiId: data.upiId } : {}),
+            },
+          });
+        } else {
+          await tx.deliveryBankAccount.create({
+            data: {
+              partnerId,
+              accountHolderName: data.accountHolderName ?? '',
+              bankName: data.bankName ?? '',
+              accountNumber: data.accountNumber ?? '',
+              ifscCode: data.ifscCode ?? '',
+              upiId: data.upiId ?? null,
+              isPrimary: true,
+            },
+          });
+        }
+      }
+
+      if (submitKyc) {
+        await tx.deliveryNotification.create({
+          data: {
+            partnerId,
+            title: 'Verification Documents Submitted',
+            message:
+              'Your onboarding and KYC documents are under review and will be verified shortly.',
+            category: 'system',
+          },
+        });
+      }
+
+      return tx.deliveryPartner.findUniqueOrThrow({
+        where: { id: partnerId },
+        include: PARTNER_INCLUDE,
+      });
+    });
+  }
+
+  async updateKycStatus(
+    partnerId: string,
+    status: DeliveryKycStatus
+  ): Promise<DeliveryPartnerWithDetails> {
+    return prisma.$transaction(async (tx) => {
+      await tx.deliveryPartner.update({
+        where: { id: partnerId },
+        data: { kycStatus: status },
+      });
+
+      await tx.deliveryKyc.upsert({
+        where: { partnerId },
+        create: {
+          partnerId,
+          status,
+          verifiedAt: status === DeliveryKycStatus.VERIFIED ? new Date() : null,
+        },
+        update: {
+          status,
+          verifiedAt: status === DeliveryKycStatus.VERIFIED ? new Date() : null,
+        },
+      });
+
+      if (status === DeliveryKycStatus.VERIFIED) {
+        await tx.deliveryNotification.create({
+          data: {
+            partnerId,
+            title: 'KYC Documents Verified',
+            message:
+              'Your account is approved! You can now go Online and accept 30-min orders.',
+            category: 'system',
+          },
+        });
+      }
+
+      return tx.deliveryPartner.findUniqueOrThrow({
+        where: { id: partnerId },
+        include: PARTNER_INCLUDE,
+      });
+    });
+  }
+}

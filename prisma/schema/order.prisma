@@ -36,6 +36,7 @@ model Order {
   items                    OrderItem[]
   payments                 Payment[]
   assignment               OrderAssignment?
+  rejections               OrderRejection[]
 
   @@index([userId])
   @@index([storeId])
