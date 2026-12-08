@@ -76,9 +76,22 @@ export const DeliveryOnboardingSchema = z.object({
 export const DeliveryKycSubmitSchema = DeliveryOnboardingSchema;
 export const UpdateDeliveryProfileSchema = DeliveryOnboardingSchema;
 
+export const ToggleDutyStatusSchema = z.object({
+  isOnline: z.boolean(),
+});
+
+export const UpdateRiderLocationSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  bearing: z.number().min(0).max(360).optional(),
+  orderId: z.string().trim().optional(),
+});
+
 export type RequestDeliveryOtpInput = z.infer<typeof RequestDeliveryOtpSchema>;
 export type VerifyDeliveryOtpInput = z.infer<typeof VerifyDeliveryOtpSchema>;
 export type RefreshDeliveryTokenInput = z.infer<typeof RefreshDeliveryTokenSchema>;
 export type DeliveryOnboardingInput = z.infer<typeof DeliveryOnboardingSchema>;
 export type DeliveryKycSubmitInput = z.infer<typeof DeliveryKycSubmitSchema>;
 export type UpdateDeliveryProfileInput = z.infer<typeof UpdateDeliveryProfileSchema>;
+export type ToggleDutyStatusInput = z.infer<typeof ToggleDutyStatusSchema>;
+export type UpdateRiderLocationInput = z.infer<typeof UpdateRiderLocationSchema>;

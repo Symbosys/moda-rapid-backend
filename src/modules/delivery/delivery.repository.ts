@@ -5,8 +5,10 @@ import {
   DeliveryOtpSession,
   DeliveryPartner,
   DeliveryVehicleType,
+  OrderStatusEnum,
 } from '@prisma/client';
 import { prisma } from '../../config/database';
+import { OrderWithDeliveryDetails } from './delivery.utils';
 
 export type DeliveryPartnerWithDetails = DeliveryPartner & {
   kyc: DeliveryKyc | null;
@@ -310,5 +312,117 @@ export class DeliveryRepository {
         include: PARTNER_INCLUDE,
       });
     });
+  }
+
+  async updateDutyStatus(
+    partnerId: string,
+    isOnline: boolean,
+    isAvailable: boolean
+  ): Promise<DeliveryPartnerWithDetails> {
+    return prisma.deliveryPartner.update({
+      where: { id: partnerId },
+      data: { isOnline, isAvailable },
+      include: PARTNER_INCLUDE,
+    });
+  }
+
+  async updatePartnerLocation(
+    partnerId: string,
+    latitude: number,
+    longitude: number
+  ): Promise<DeliveryPartner> {
+    return prisma.deliveryPartner.update({
+      where: { id: partnerId },
+      data: { latitude, longitude },
+    });
+  }
+
+  async findActiveAssignmentOrder(
+    partnerId: string
+  ): Promise<OrderWithDeliveryDetails | null> {
+    return prisma.order.findFirst({
+      where: {
+        orderStatus: {
+          in: [
+            OrderStatusEnum.PARTNER_ASSIGNED,
+            OrderStatusEnum.PICKED_UP,
+            OrderStatusEnum.OUT_FOR_DELIVERY,
+          ],
+        },
+        assignment: {
+          deliveryPartnerId: partnerId,
+        },
+      },
+      include: {
+        store: true,
+        deliveryAddress: true,
+        items: true,
+        user: { select: { id: true, fullName: true, phoneNumber: true } },
+        assignment: { include: { partner: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  async findAvailableOrdersForPartner(
+    partnerId: string,
+    limit = 15
+  ): Promise<OrderWithDeliveryDetails[]> {
+    return prisma.order.findMany({
+      where: {
+        orderStatus: OrderStatusEnum.READY_FOR_PICKUP,
+        assignment: { is: null },
+        rejections: {
+          none: { partnerId },
+        },
+      },
+      include: {
+        store: true,
+        deliveryAddress: true,
+        items: true,
+        user: { select: { id: true, fullName: true, phoneNumber: true } },
+        assignment: { include: { partner: true } },
+      },
+      orderBy: { placedAt: 'desc' },
+      take: limit,
+    });
+  }
+
+  async getDashboardKpis(partnerId: string): Promise<{
+    todayEarnings: number;
+    tripsCompleted: number;
+  }> {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const [todayCompletedAssignments, todayCreditAgg, wallet] = await Promise.all([
+      prisma.orderAssignment.count({
+        where: {
+          deliveryPartnerId: partnerId,
+          deliveredAt: { gte: startOfToday },
+        },
+      }),
+      prisma.deliveryWalletTransaction.aggregate({
+        where: {
+          partnerId,
+          isCredit: true,
+          createdAt: { gte: startOfToday },
+        },
+        _sum: { amount: true },
+      }),
+      prisma.deliveryWallet.findUnique({
+        where: { partnerId },
+        select: { todayEarnings: true },
+      }),
+    ]);
+
+    const txnSum = Number(todayCreditAgg._sum.amount ?? 0);
+    const todayEarnings =
+      txnSum > 0 ? txnSum : Number(wallet?.todayEarnings ?? 0);
+
+    return {
+      todayEarnings,
+      tripsCompleted: todayCompletedAssignments,
+    };
   }
 }

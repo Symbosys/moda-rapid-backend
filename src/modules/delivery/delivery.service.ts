@@ -9,6 +9,7 @@ import { ErrorCode } from '../../common/constants/api-status';
 import { CryptoUtil } from '../../common/utils/crypto';
 import { JwtUtil } from '../../common/utils/jwt';
 import { logger } from '../../common/utils/logger';
+import { TrackingGateway } from '../tracking/tracking.gateway';
 import {
   DELIVERY_ROLE,
   mapEnumToVehicleLabel,
@@ -20,12 +21,15 @@ import {
   DeliveryPartnerWithDetails,
   DeliveryRepository,
 } from './delivery.repository';
+import { DeliveryOrderTaskDto, toDeliveryOrderTaskDto } from './delivery.utils';
 import {
   DeliveryKycSubmitInput,
   DeliveryOnboardingInput,
   RefreshDeliveryTokenInput,
   RequestDeliveryOtpInput,
+  ToggleDutyStatusInput,
   UpdateDeliveryProfileInput,
+  UpdateRiderLocationInput,
   VerifyDeliveryOtpInput,
 } from './delivery.validator';
 
@@ -360,5 +364,137 @@ export class DeliveryService {
       DeliveryKycStatus.VERIFIED
     );
     return this.toRiderProfileDto(approved);
+  }
+
+  async toggleDutyStatus(
+    partnerId: string,
+    input: ToggleDutyStatusInput
+  ): Promise<{
+    partnerId: string;
+    isOnline: boolean;
+    isAvailable: boolean;
+    kycStatus: string;
+  }> {
+    const partner = await this.deliveryRepo.findById(partnerId);
+    if (!partner) {
+      throw new NotFoundError('Delivery partner account not found');
+    }
+
+    if (input.isOnline && partner.kycStatus !== DeliveryKycStatus.VERIFIED) {
+      throw new ForbiddenError(
+        'Complete KYC verification before going Online',
+        { code: 'KYC_NOT_VERIFIED' }
+      );
+    }
+
+    const activeOrder = await this.deliveryRepo.findActiveAssignmentOrder(partnerId);
+    const isAvailable = input.isOnline && activeOrder === null;
+
+    const updated = await this.deliveryRepo.updateDutyStatus(
+      partnerId,
+      input.isOnline,
+      isAvailable
+    );
+
+    return {
+      partnerId: updated.id,
+      isOnline: updated.isOnline,
+      isAvailable: updated.isAvailable,
+      kycStatus: updated.kycStatus,
+    };
+  }
+
+  async updateLocation(
+    partnerId: string,
+    input: UpdateRiderLocationInput
+  ): Promise<{
+    updated: boolean;
+    latitude: number;
+    longitude: number;
+    activeOrderId: string | null;
+  }> {
+    const partner = await this.deliveryRepo.findById(partnerId);
+    if (!partner) {
+      throw new NotFoundError('Delivery partner account not found');
+    }
+
+    await this.deliveryRepo.updatePartnerLocation(
+      partnerId,
+      input.latitude,
+      input.longitude
+    );
+
+    let activeOrderId = input.orderId?.trim() || null;
+    if (!activeOrderId) {
+      const activeOrder = await this.deliveryRepo.findActiveAssignmentOrder(partnerId);
+      activeOrderId = activeOrder?.id ?? null;
+    }
+
+    if (activeOrderId) {
+      TrackingGateway.emitRiderLocation(
+        activeOrderId,
+        input.latitude,
+        input.longitude,
+        input.bearing ?? 0
+      );
+    }
+
+    return {
+      updated: true,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      activeOrderId,
+    };
+  }
+
+  async getDashboard(partnerId: string): Promise<{
+    isOnline: boolean;
+    isAvailable: boolean;
+    todayEarnings: number;
+    tripsCompleted: number;
+    onlineHours: number;
+    acceptanceRate: number;
+    availableOrders: DeliveryOrderTaskDto[];
+    activeOrder: DeliveryOrderTaskDto | null;
+    incomingRequest: DeliveryOrderTaskDto | null;
+  }> {
+    const partner = await this.deliveryRepo.findById(partnerId);
+    if (!partner) {
+      throw new NotFoundError('Delivery partner account not found');
+    }
+
+    const [kpis, activeOrderRaw, availableOrdersRaw] = await Promise.all([
+      this.deliveryRepo.getDashboardKpis(partnerId),
+      this.deliveryRepo.findActiveAssignmentOrder(partnerId),
+      this.deliveryRepo.findAvailableOrdersForPartner(partnerId),
+    ]);
+
+    const availableOrders = availableOrdersRaw.map((o) =>
+      toDeliveryOrderTaskDto(o, partner.latitude, partner.longitude)
+    );
+    const activeOrder = activeOrderRaw
+      ? toDeliveryOrderTaskDto(activeOrderRaw, partner.latitude, partner.longitude)
+      : null;
+
+    const incomingRequest =
+      partner.isOnline && !activeOrder && availableOrders.length > 0
+        ? availableOrders[0]
+        : null;
+
+    const onlineHours = Number(
+      (kpis.tripsCompleted * 0.45 + (partner.isOnline ? 1.5 : 0)).toFixed(1)
+    );
+
+    return {
+      isOnline: partner.isOnline,
+      isAvailable: partner.isAvailable,
+      todayEarnings: kpis.todayEarnings,
+      tripsCompleted: kpis.tripsCompleted,
+      onlineHours,
+      acceptanceRate: partner.acceptanceRate,
+      availableOrders,
+      activeOrder,
+      incomingRequest,
+    };
   }
 }

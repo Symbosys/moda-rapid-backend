@@ -127,4 +127,42 @@ export class DeliveryController {
       HttpStatus.OK
     );
   };
+
+  toggleDutyStatus = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.deliveryService.toggleDutyStatus(
+      this.getPartnerId(req),
+      req.body
+    );
+    ApiResponse.success(
+      res,
+      result,
+      result.isOnline
+        ? 'Rider is now Online and ready for orders'
+        : 'Rider is now Offline',
+      HttpStatus.OK
+    );
+  };
+
+  updateLocation = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.deliveryService.updateLocation(
+      this.getPartnerId(req),
+      req.body
+    );
+    ApiResponse.success(
+      res,
+      result,
+      'Rider location updated successfully',
+      HttpStatus.OK
+    );
+  };
+
+  getDashboard = async (req: Request, res: Response): Promise<void> => {
+    const dashboard = await this.deliveryService.getDashboard(this.getPartnerId(req));
+    ApiResponse.success(
+      res,
+      dashboard,
+      'Rider dashboard feed retrieved successfully',
+      HttpStatus.OK
+    );
+  };
 }

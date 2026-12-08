@@ -12,7 +12,9 @@ import {
   DeliveryOnboardingSchema,
   RefreshDeliveryTokenSchema,
   RequestDeliveryOtpSchema,
+  ToggleDutyStatusSchema,
   UpdateDeliveryProfileSchema,
+  UpdateRiderLocationSchema,
   VerifyDeliveryOtpSchema,
 } from './delivery.validator';
 import { deliveryUploadRoutes } from './modules/upload/upload.routes';
@@ -96,6 +98,28 @@ router.post(
   authenticate,
   requireDeliveryPartner,
   asyncHandler(controller.demoApproveKyc)
+);
+
+// Phase 3: Duty Status, Live GPS Location & Dashboard Feed
+router.patch(
+  '/duty-status',
+  authenticate,
+  requireDeliveryPartner,
+  validateRequest({ body: ToggleDutyStatusSchema }),
+  asyncHandler(controller.toggleDutyStatus)
+);
+router.post(
+  '/location',
+  authenticate,
+  requireDeliveryPartner,
+  validateRequest({ body: UpdateRiderLocationSchema }),
+  asyncHandler(controller.updateLocation)
+);
+router.get(
+  '/dashboard',
+  authenticate,
+  requireDeliveryPartner,
+  asyncHandler(controller.getDashboard)
 );
 
 router.use('/upload', deliveryUploadRoutes);
