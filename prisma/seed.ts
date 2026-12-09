@@ -16,7 +16,7 @@ async function seed() {
   // 1. Seed Stores
   console.log('🏪 Seeding Stores...');
   const store1 = await prisma.store.upsert({
-    where: { slug: 'style-studio' },
+    where: { id: 's1' },
     update: {},
     create: {
       id: 's1',
@@ -40,7 +40,7 @@ async function seed() {
   });
 
   const store2 = await prisma.store.upsert({
-    where: { slug: 'fashion-hub' },
+    where: { id: 's2' },
     update: {},
     create: {
       id: 's2',
@@ -65,7 +65,7 @@ async function seed() {
   });
 
   const store3 = await prisma.store.upsert({
-    where: { slug: 'nike-flagship' },
+    where: { id: 'brand_nike' },
     update: {},
     create: {
       id: 'brand_nike',
@@ -93,7 +93,7 @@ async function seed() {
   // 2. Seed Categories
   console.log('📁 Seeding Categories...');
   const catMen = await prisma.category.upsert({
-    where: { slug: 'men-fashion' },
+    where: { id: 'cat_men' },
     update: {},
     create: {
       id: 'cat_men',
@@ -106,7 +106,7 @@ async function seed() {
   });
 
   const catWomen = await prisma.category.upsert({
-    where: { slug: 'women-fashion' },
+    where: { id: 'cat_women' },
     update: {},
     create: {
       id: 'cat_women',
@@ -119,7 +119,7 @@ async function seed() {
   });
 
   const catFootwear = await prisma.category.upsert({
-    where: { slug: 'footwear' },
+    where: { id: 'cat_footwear' },
     update: {},
     create: {
       id: 'cat_footwear',
