@@ -198,6 +198,7 @@ export class DeliveryOrderRepository {
     orderId: string;
     partnerId: string;
     nextStatus: OrderStatusEnum;
+    pickupOtp?: string;
     deliveryOtp?: string;
     proofPhotoUrl?: string;
     cancellationReason?: string;
@@ -226,9 +227,23 @@ export class DeliveryOrderRepository {
         );
       }
 
+      if (params.nextStatus === OrderStatusEnum.PICKED_UP) {
+        const expectedPickupOtp = (existing.pickupOtp || '').trim();
+        if (expectedPickupOtp.length > 0) {
+          const providedPickupOtp = (params.pickupOtp || '').trim();
+          if (!providedPickupOtp || providedPickupOtp !== expectedPickupOtp) {
+            throw new BadRequestError('Invalid 4-digit store pickup OTP');
+          }
+        }
+      }
+
       if (params.nextStatus === OrderStatusEnum.DELIVERED) {
         const providedOtp = (params.deliveryOtp || '').trim();
-        const expectedOtp = existing.assignment.deliveryOtp;
+        const expectedOtp = (
+          existing.deliveryOtp ||
+          existing.assignment.deliveryOtp ||
+          ''
+        ).trim();
         if (!providedOtp || providedOtp !== expectedOtp) {
           throw new BadRequestError('Invalid customer 4-digit delivery OTP');
         }

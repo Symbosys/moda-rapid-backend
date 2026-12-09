@@ -23,6 +23,8 @@ export class OrderRepository {
     paymentMethod: PaymentMethodType;
     isPaid: boolean;
     orderStatus: OrderStatusEnum;
+    pickupOtp?: string;
+    deliveryOtp?: string;
     estimatedDeliveryMinutes: number;
     items: {
       productId: string;
@@ -53,6 +55,8 @@ export class OrderRepository {
           paymentMethod: data.paymentMethod,
           isPaid: data.isPaid,
           orderStatus: data.orderStatus,
+          pickupOtp: data.pickupOtp ?? '',
+          deliveryOtp: data.deliveryOtp ?? '',
           estimatedDeliveryMinutes: data.estimatedDeliveryMinutes,
           items: {
             create: data.items,

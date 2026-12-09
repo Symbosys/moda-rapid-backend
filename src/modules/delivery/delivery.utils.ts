@@ -171,7 +171,8 @@ export function toDeliveryOrderTaskDto(
       quantity: item.quantity,
       unitPrice: Number(item.unitPrice),
     })),
-    deliveryOtp: order.assignment?.deliveryOtp ?? '4829',
+    // Never leak pickupOtp or customer deliveryOtp to the Delivery Partner DTO.
+    deliveryOtp: '',
     placedAt:
       order.placedAt instanceof Date
         ? order.placedAt.toISOString()

@@ -4,8 +4,13 @@ import { AppError, BadRequestError } from '../../../../common/errors/app-error';
 import { ApiResponse } from '../../../../common/utils/response-formatter';
 import { ErrorCode, HttpStatus } from '../../../../common/constants/api-status';
 import { logger } from '../../../../common/utils/logger';
+import { DeliveryRepository } from '../../delivery.repository';
 
 export class DeliveryUploadController {
+  constructor(
+    private readonly deliveryRepo: DeliveryRepository = new DeliveryRepository()
+  ) {}
+
   private async uploadToStorage(file: Express.Multer.File, folder: string) {
     const configuredProvider = (process.env.STORAGE_PROVIDER || 'cloudinary').toLowerCase();
     try {
@@ -36,9 +41,32 @@ export class DeliveryUploadController {
 
     const rawFolder = String(req.body?.folder || req.query?.folder || 'kyc');
     const folder = rawFolder.replace(/[^a-zA-Z0-9_-]/g, '') || 'kyc';
+    const rawField = req.body?.field ? String(req.body.field) : undefined;
+    const rawOrderId = req.body?.orderId ? String(req.body.orderId) : undefined;
+
     const result = await this.uploadToStorage(file, folder);
 
-    ApiResponse.success(res, result, 'File uploaded successfully', HttpStatus.CREATED);
+    const partnerId = req.user?.partnerId || req.user?.userId;
+    const persistedField = partnerId
+      ? await this.deliveryRepo.persistUploadedAssetUrl({
+          partnerId,
+          url: result.url,
+          folder,
+          field: rawField,
+          orderId: rawOrderId,
+        })
+      : null;
+
+    ApiResponse.success(
+      res,
+      {
+        ...result,
+        persistedField,
+        savedToDatabase: Boolean(persistedField),
+      },
+      'File uploaded successfully',
+      HttpStatus.CREATED
+    );
   };
 
   uploadMultiple = async (req: Request, res: Response): Promise<void> => {

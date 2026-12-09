@@ -24,6 +24,8 @@ model Order {
   paymentMethod            PaymentMethodType
   isPaid                   Boolean           @default(false)
   orderStatus              OrderStatusEnum   @default(ORDER_PLACED)
+  pickupOtp                String            @default("") @db.VarChar(6)
+  deliveryOtp              String            @default("") @db.VarChar(6)
   estimatedDeliveryMinutes Int               @default(25)
   cancellationReason       String?           @db.VarChar(255)
   returnStatus             String?           @db.VarChar(255)

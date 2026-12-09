@@ -22,6 +22,7 @@ export const UpdateDeliveryOrderStatusSchema = z.object({
     'DELIVERED',
     'CANCELLED',
   ]),
+  pickupOtp: z.string().trim().max(6).optional(),
   deliveryOtp: z.string().trim().max(6).optional(),
   proofPhotoPath: z.string().trim().max(500).optional(),
   cancellationReason: z.string().trim().max(255).optional(),

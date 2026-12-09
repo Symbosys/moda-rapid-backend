@@ -122,7 +122,10 @@ export class DeliveryOrderService {
       2.4
     );
     const riderEarning = calculateDefaultRiderEarning(dropDistanceKm);
-    const deliveryOtp = CryptoUtil.generateNumericOtp(4);
+    const deliveryOtp =
+      targetOrder.deliveryOtp && targetOrder.deliveryOtp.trim().length > 0
+        ? targetOrder.deliveryOtp.trim()
+        : CryptoUtil.generateNumericOtp(4);
 
     const assignedOrder = await this.orderRepo.acceptOrderAtomic({
       orderId,
@@ -193,6 +196,7 @@ export class DeliveryOrderService {
       orderId,
       partnerId,
       nextStatus,
+      pickupOtp: input.pickupOtp,
       deliveryOtp: input.deliveryOtp,
       proofPhotoUrl: input.proofPhotoPath,
       cancellationReason: input.cancellationReason,

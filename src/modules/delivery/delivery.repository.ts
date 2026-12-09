@@ -425,4 +425,95 @@ export class DeliveryRepository {
       tripsCompleted: todayCompletedAssignments,
     };
   }
+
+  async persistUploadedAssetUrl(params: {
+    partnerId: string;
+    url: string;
+    folder?: string;
+    field?: string;
+    orderId?: string;
+  }): Promise<string | null> {
+    const target = (params.field || params.folder || '').trim().toLowerCase();
+    const url = params.url.trim();
+    if (!url || !params.partnerId) return null;
+
+    if (target === 'avatar' || target === 'profile') {
+      await prisma.deliveryPartner.update({
+        where: { id: params.partnerId },
+        data: { avatar: url },
+      });
+      return 'avatar';
+    }
+
+    if (target === 'dl_front' || target === 'dlfront' || target === 'dlfronturl') {
+      await prisma.deliveryKyc.upsert({
+        where: { partnerId: params.partnerId },
+        create: {
+          partnerId: params.partnerId,
+          dlFrontUrl: url,
+          status: DeliveryKycStatus.NOT_SUBMITTED,
+        },
+        update: { dlFrontUrl: url },
+      });
+      return 'dlFrontUrl';
+    }
+
+    if (target === 'dl_back' || target === 'dlback' || target === 'dlbackurl') {
+      await prisma.deliveryKyc.upsert({
+        where: { partnerId: params.partnerId },
+        create: {
+          partnerId: params.partnerId,
+          dlBackUrl: url,
+          status: DeliveryKycStatus.NOT_SUBMITTED,
+        },
+        update: { dlBackUrl: url },
+      });
+      return 'dlBackUrl';
+    }
+
+    if (target === 'rc' || target === 'rc_image' || target === 'rcimageurl') {
+      await prisma.deliveryKyc.upsert({
+        where: { partnerId: params.partnerId },
+        create: {
+          partnerId: params.partnerId,
+          rcImageUrl: url,
+          status: DeliveryKycStatus.NOT_SUBMITTED,
+        },
+        update: { rcImageUrl: url },
+      });
+      return 'rcImageUrl';
+    }
+
+    if (
+      target === 'id' ||
+      target === 'id_image' ||
+      target === 'idimageurl' ||
+      target === 'aadhaar' ||
+      target === 'pan'
+    ) {
+      await prisma.deliveryKyc.upsert({
+        where: { partnerId: params.partnerId },
+        create: {
+          partnerId: params.partnerId,
+          idImageUrl: url,
+          status: DeliveryKycStatus.NOT_SUBMITTED,
+        },
+        update: { idImageUrl: url },
+      });
+      return 'idImageUrl';
+    }
+
+    if ((target === 'proof' || target === 'proofphotourl') && params.orderId?.trim()) {
+      const updated = await prisma.orderAssignment.updateMany({
+        where: {
+          orderId: params.orderId.trim(),
+          deliveryPartnerId: params.partnerId,
+        },
+        data: { proofPhotoUrl: url },
+      });
+      return updated.count > 0 ? 'proofPhotoUrl' : null;
+    }
+
+    return null;
+  }
 }

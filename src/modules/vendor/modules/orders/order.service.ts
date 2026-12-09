@@ -35,6 +35,7 @@ export class VendorOrderService {
   ) {}
 
   private formatOrderRecord(raw: VendorOrderRecord): VendorOrderRecord {
+    const { deliveryOtp: _hiddenDeliveryOtp, ...safeRaw } = raw;
     const customerName =
       (raw.customerName as string | undefined) ||
       raw.user?.fullName ||
@@ -43,7 +44,8 @@ export class VendorOrderService {
       'Customer';
 
     return {
-      ...raw,
+      ...safeRaw,
+      pickupOtp: (raw.pickupOtp as string | undefined) ?? '',
       orderNumber: (raw.orderNumber as string | undefined) || raw.id,
       storeId: raw.storeId || raw.store?.id,
       storeName: (raw.storeName as string | undefined) || raw.store?.name || undefined,

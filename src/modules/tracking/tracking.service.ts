@@ -6,6 +6,7 @@ export interface TrackingDataResponse {
   currentStepIndex: number;
   placedAt: string;
   estimatedDeliveryMinutes: number;
+  deliveryOtp?: string;
   milestones: {
     status: string;
     label: string;
@@ -63,6 +64,7 @@ export class TrackingService {
       currentStepIndex: currentStep,
       placedAt: order.placedAt,
       estimatedDeliveryMinutes: order.estimatedDeliveryMinutes,
+      deliveryOtp: order.deliveryOtp || '',
       milestones,
       deliveryPartner: order.deliveryPartner ?? null,
       deliveryAddress: {

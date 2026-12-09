@@ -9,6 +9,7 @@ import { PaymentService } from '../payments/payment.service';
 import { VendorNotificationService } from '../vendor/modules/notifications/notification.service';
 import { CreateOrderInput, CancelOrderInput, ReturnOrderInput } from './order.validator';
 import { BadRequestError, NotFoundError } from '../../common/errors/app-error';
+import { CryptoUtil } from '../../common/utils/crypto';
 import { TrackingGateway } from '../tracking/tracking.gateway';
 import { AddressTag, OrderStatusEnum, PaymentMethodType } from '@prisma/client';
 
@@ -60,6 +61,7 @@ export interface OrderClientModel {
   stepIndex: number;
   placedAt: string;
   estimatedDeliveryMinutes: number;
+  deliveryOtp?: string;
   deliveryPartner?: {
     name: string;
     phone: string;
@@ -173,6 +175,7 @@ export class OrderService {
       stepIndex: this.mapStatusToStepIndex(o.orderStatus),
       placedAt: o.placedAt.toISOString(),
       estimatedDeliveryMinutes: o.estimatedDeliveryMinutes,
+      deliveryOtp: o.deliveryOtp || o.assignment?.deliveryOtp || '',
       deliveryPartner: partner,
       cancellationReason: o.cancellationReason,
       returnStatus: o.returnStatus,
@@ -405,6 +408,12 @@ export class OrderService {
             })
           );
 
+          const pickupOtp = CryptoUtil.generateNumericOtp(4);
+          let deliveryOtp = CryptoUtil.generateNumericOtp(4);
+          if (deliveryOtp === pickupOtp) {
+            deliveryOtp = String((Number(deliveryOtp) + 1) % 10000).padStart(4, '0');
+          }
+
           const persisted = await this.orderRepo.createOrder({
             id: orderId,
             userId,
@@ -419,11 +428,15 @@ export class OrderService {
             paymentMethod: paymentMethodEnum,
             isPaid,
             orderStatus: 'ORDER_PLACED',
+            pickupOtp,
+            deliveryOtp,
             estimatedDeliveryMinutes: 25,
             items: orderItemsPayload,
           });
 
-          logger.info(`Order '${orderId}' persisted in PostgreSQL for store '${storeRecord.name}' (${storeRecord.id})`);
+          logger.info(
+            `Order '${orderId}' persisted for '${storeRecord.name}' (pickupOtp: ${pickupOtp}, deliveryOtp: ${deliveryOtp})`
+          );
           orderData = this.mapToClientModel(persisted);
 
           // Notify store owner in Vendor App
@@ -498,6 +511,7 @@ export class OrderService {
         stepIndex: 1,
         placedAt: new Date().toISOString(),
         estimatedDeliveryMinutes: 25,
+        deliveryOtp: CryptoUtil.generateNumericOtp(4),
       };
 
       // Store in-memory only when DB persistence wasn't used
