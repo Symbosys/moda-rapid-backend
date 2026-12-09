@@ -1,9 +1,13 @@
-import { OrderStatusEnum } from '@prisma/client';
+import { DeliveryKycStatus, OrderStatusEnum } from '@prisma/client';
 import { prisma } from '../../../../config/database';
 import { OrderStatusStepMap, OrderStatusType } from '../../../../common/constants/order-status';
 import { BadRequestError, NotFoundError } from '../../../../common/errors/app-error';
 import { logger } from '../../../../common/utils/logger';
 import { TrackingGateway } from '../../../tracking/tracking.gateway';
+import {
+  OrderWithDeliveryDetails,
+  toDeliveryOrderTaskDto,
+} from '../../../delivery/delivery.utils';
 import { VendorRepository } from '../../vendor.repository';
 import { VendorWalletService } from '../wallet/wallet.service';
 import { VendorNotificationService } from '../notifications/notification.service';
@@ -210,6 +214,10 @@ export class VendorOrderService {
       TrackingGateway.emitOrderStatusUpdate(orderId, input.status, stepMeta.stepIndex);
     }
 
+    if (input.status === OrderStatusEnum.READY_FOR_PICKUP) {
+      await this.dispatchOrderToOnlineRiders(orderId);
+    }
+
     if (input.status === 'DELIVERED') {
       const payoutAmount = Number(existing.subtotal || existing.totalAmount || 0);
       if (payoutAmount > 0) {
@@ -231,5 +239,62 @@ export class VendorOrderService {
     }
 
     return this.formatOrderRecord(updated as unknown as VendorOrderRecord);
+  }
+
+  private async dispatchOrderToOnlineRiders(orderId: string): Promise<void> {
+    try {
+      const fullOrder = (await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+          store: true,
+          deliveryAddress: true,
+          items: true,
+          user: { select: { id: true, fullName: true, phoneNumber: true } },
+          assignment: { include: { partner: true } },
+        },
+      })) as OrderWithDeliveryDetails | null;
+
+      if (!fullOrder || fullOrder.assignment) {
+        return;
+      }
+
+      const rejections = await prisma.orderRejection.findMany({
+        where: { orderId },
+        select: { partnerId: true },
+      });
+      const rejectedIds = rejections.map((r) => r.partnerId);
+
+      const candidates = await prisma.deliveryPartner.findMany({
+        where: {
+          isOnline: true,
+          isAvailable: true,
+          kycStatus: DeliveryKycStatus.VERIFIED,
+          ...(rejectedIds.length > 0 ? { id: { notIn: rejectedIds } } : {}),
+        },
+        take: 20,
+      });
+
+      for (const partner of candidates) {
+        const dto = toDeliveryOrderTaskDto(
+          fullOrder,
+          partner.latitude,
+          partner.longitude
+        );
+        TrackingGateway.emitDispatchOffer(
+          partner.id,
+          dto as unknown as Record<string, unknown>
+        );
+      }
+
+      if (candidates.length > 0) {
+        logger.info(
+          `Dispatched READY_FOR_PICKUP order ${orderId} to ${candidates.length} online rider(s)`
+        );
+      }
+    } catch (err) {
+      logger.warn(
+        `Unable to broadcast dispatch offer for order ${orderId}: ${(err as Error).message}`
+      );
+    }
   }
 }
