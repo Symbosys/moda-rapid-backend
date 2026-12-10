@@ -1,53 +1,69 @@
 services:
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: modarapp-backend
-    restart: always
-    ports:
-      - "3000:3000"
+  moda-backend-app:
+    build: .
+    image: mintafresh/moda-backend:latest
+    container_name: moda-backend-app
     environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - DATABASE_URL=postgresql://modar_admin:modar_secure_pass_2026@postgres:5432/modarapp_db?schema=public
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_ACCESS_SECRET=modarapp_production_super_secret_jwt_access_2026
-      - JWT_REFRESH_SECRET=modarapp_production_super_secret_jwt_refresh_2026
+      DATABASE_URL: postgresql://minta_club_admin:minta_club_2026@189.31.38.181:5432/minta_modarappiddb?schema=public
+      JWT_SECRET: "123456"
+
+      CLOUD_NAME: pqodpt4e
+      CLOUD_API_KEY: "575437131833751"
+      CLOUD_API_SECRET: "5-1dCPYmapqTSi0GgpaCJsPsBEc"
+      CLOUD_FOLDER: moda_backend
+
+      REDIS_HOST: moda-backend-redis
+      REDIS_PORT: 6379
+
+      OPEN_AI_API_KEY: "sk-xxxx"
+      PORT: 3000
+
+      SMS_AUTH_KEY: "73d94746e3a0bc84456ca2bd9b792c9d"
+      SMS_SENDER_ID: "MINTAF"
+      SMS_ROUTE_ID: "8"
+      SMS_ENTITY_ID: "1707176301900913788"
+      SMS_BASE_URL: "http://msg.icloudsms.com/rest/services/sendSMS/sendGroupSms"
+
+      PHONEPE_CLIENT_ID: "M23WDWBKJVZNR_2604271124"
+      PHONEPE_CLIENT_SECRET: "ZWE2ZmRmMjgtYWZlYy00MGI5LTg0ZGQtYmM4YmFjMzVlY2Jm"
+      PHONEPE_CLIENT_VERSION: "2"
+      REDIRECT_URL: "mintafresh://home"
+      CALLBACK_URL: "https://api.mintarestro.com/api/v1/minta-restro/order/phonepe/callback"
+
+      NODE_ENV: production
+
+    ports:
+      - "4003:3000"
+
     depends_on:
-      postgres:
+      moda-backend-redis:
         condition: service_healthy
-      redis:
-        condition: service_started
 
-  postgres:
-    image: postgis/postgis:16-3.4-alpine
-    container_name: modarapp-postgres
-    restart: always
-    environment:
-      POSTGRES_USER: modar_admin
-      POSTGRES_PASSWORD: modar_secure_pass_2026
-      POSTGRES_DB: modarapp_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U modar_admin -d modarapp_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+    restart: unless-stopped
 
-  redis:
+  moda-backend-redis:
     image: redis:7-alpine
-    container_name: modarapp-redis
-    restart: always
-    ports:
-      - "6379:6379"
+    container_name: moda-backend-redis
+    command: >
+      redis-server
+      --maxmemory 64mb
+      --maxmemory-policy noeviction
+      --appendonly yes
+      --appendfsync everysec
+      --databases 1
+      --tcp-keepalive 60
     volumes:
-      - redis_data:/data
+      - moda-backend-redis-data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
 
 volumes:
-  postgres_data:
-  redis_data:
+  moda-backend-redis-data:

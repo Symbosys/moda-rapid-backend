@@ -7,6 +7,8 @@ COPY prisma.config.ts ./
 RUN npm ci
 
 COPY prisma ./prisma
+ARG DATABASE_URL=postgresql://modar_admin:modar_secure_pass_2026@postgres:5432/modarapp_db?schema=public
+ENV DATABASE_URL=${DATABASE_URL}
 RUN npx prisma generate
 
 COPY src ./src
@@ -20,14 +22,20 @@ ENV NODE_ENV=production
 
 COPY package*.json ./
 COPY prisma.config.ts ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev && npm cache clean --force
 
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/dist ./dist
 COPY prisma ./prisma
 
+RUN mkdir -p /app/uploads /app/logs && chown -R node:node /app/uploads /app/logs
+
 USER node
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "dist/server.js"]

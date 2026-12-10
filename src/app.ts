@@ -12,6 +12,9 @@ import { apiRouter } from './routes';
 export function createApp(): Application {
   const app = express();
 
+  // Respect X-Forwarded-* headers when running behind Nginx / Docker reverse proxy
+  app.set('trust proxy', 1);
+
   // Security & Request Parsing Middlewares
   app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(
