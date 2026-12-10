@@ -24,6 +24,18 @@ export class VendorOrderRepository {
             phoneNumber: true,
           },
         },
+        assignment: {
+          include: {
+            partner: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                vehicleNumber: true,
+              },
+            },
+          },
+        },
       },
       orderBy: { placedAt: 'desc' },
     });
@@ -50,6 +62,18 @@ export class VendorOrderRepository {
             id: true,
             fullName: true,
             phoneNumber: true,
+          },
+        },
+        assignment: {
+          include: {
+            partner: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                vehicleNumber: true,
+              },
+            },
           },
         },
       },
@@ -81,31 +105,70 @@ export class VendorOrderRepository {
           },
         },
         user: true,
+        assignment: {
+          include: {
+            partner: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                vehicleNumber: true,
+              },
+            },
+          },
+        },
       },
     });
   }
 
   async updateStatus(orderId: string, status: OrderStatusEnum) {
-    return prisma.order.update({
-      where: { id: orderId },
-      data: { orderStatus: status },
-      include: {
-        items: true,
-        deliveryAddress: true,
-        store: {
-          select: {
-            id: true,
-            name: true,
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: { orderStatus: status },
+        include: {
+          items: true,
+          deliveryAddress: true,
+          store: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              phoneNumber: true,
+            },
+          },
+          assignment: {
+            include: {
+              partner: {
+                select: {
+                  id: true,
+                  name: true,
+                  phone: true,
+                  vehicleNumber: true,
+                },
+              },
+            },
           },
         },
-        user: {
-          select: {
-            id: true,
-            fullName: true,
-            phoneNumber: true,
-          },
-        },
-      },
+      });
+
+      if (status === OrderStatusEnum.CANCELLED) {
+        for (const item of updated.items) {
+          if (item.variantId) {
+            await tx.productVariant.updateMany({
+              where: { id: item.variantId },
+              data: { stockQuantity: { increment: item.quantity } },
+            });
+          }
+        }
+      }
+
+      return updated;
     });
   }
 }

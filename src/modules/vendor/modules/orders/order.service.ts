@@ -24,6 +24,20 @@ type VendorOrderRecord = Record<string, unknown> & {
   deliveryAddress?: { contactPhone?: string | null } | null;
   store?: { id?: string; name?: string | null } | null;
   storeId?: string;
+  assignment?: {
+    partner?: {
+      id?: string;
+      name?: string | null;
+      phone?: string | null;
+      vehicleNumber?: string | null;
+    } | null;
+  } | null;
+};
+
+const VALID_VENDOR_TRANSITIONS: Record<string, string[]> = {
+  ORDER_PLACED: ['ORDER_ACCEPTED', 'CANCELLED'],
+  ORDER_ACCEPTED: ['PREPARING_ORDER', 'CANCELLED'],
+  PREPARING_ORDER: ['READY_FOR_PICKUP', 'CANCELLED'],
 };
 
 export class VendorOrderService {
@@ -43,6 +57,8 @@ export class VendorOrderService {
       raw.deliveryAddress?.contactPhone ||
       'Customer';
 
+    const partner = raw.assignment?.partner;
+
     return {
       ...safeRaw,
       pickupOtp: (raw.pickupOtp as string | undefined) ?? '',
@@ -51,6 +67,14 @@ export class VendorOrderService {
       storeName: (raw.storeName as string | undefined) || raw.store?.name || undefined,
       customerName,
       customer: raw.customer || raw.user || undefined,
+      assignedPartner: partner
+        ? {
+            id: partner.id,
+            name: partner.name || 'Delivery Partner',
+            phone: partner.phone || '',
+            vehicleNumber: partner.vehicleNumber || '',
+          }
+        : undefined,
     };
   }
 
@@ -206,6 +230,19 @@ export class VendorOrderService {
       throw new NotFoundError(`Order '${orderId}' not found for your store`);
     }
 
+    const currentStatus = String(existing.orderStatus || '').toUpperCase();
+    const allowedNext = VALID_VENDOR_TRANSITIONS[currentStatus] || [];
+    if (!allowedNext.includes(input.status)) {
+      throw new BadRequestError(
+        currentStatus === 'READY_FOR_PICKUP' ||
+          currentStatus === 'PARTNER_ASSIGNED' ||
+          currentStatus === 'PICKED_UP' ||
+          currentStatus === 'OUT_FOR_DELIVERY'
+          ? 'Delivery stages must be completed by the assigned delivery partner using OTP verification.'
+          : `Invalid vendor order transition from ${currentStatus} to ${input.status}`
+      );
+    }
+
     const updated = await this.orderRepo.updateStatus(
       orderId,
       input.status as OrderStatusEnum
@@ -215,30 +252,25 @@ export class VendorOrderService {
     if (stepMeta) {
       TrackingGateway.emitOrderStatusUpdate(orderId, input.status, stepMeta.stepIndex);
     }
+    const resolvedStoreId = existing.storeId || allowedStoreIds[0];
+    if (resolvedStoreId) {
+      TrackingGateway.emitStoreOrderEvent(resolvedStoreId, {
+        orderId,
+        status: input.status,
+      });
+    }
 
     if (input.status === OrderStatusEnum.READY_FOR_PICKUP) {
       await this.dispatchOrderToOnlineRiders(orderId);
     }
 
-    if (input.status === 'DELIVERED') {
-      const payoutAmount = Number(existing.subtotal || existing.totalAmount || 0);
-      if (payoutAmount > 0) {
-        await this.walletService.creditOrderEarning(
-          vendorId,
-          orderId,
-          payoutAmount,
-          `Payout for order #${orderId}`
-        );
-      }
-    } else {
-      await this.notificationService.createNotification({
-        vendorId,
-        title: `Order #${orderId} Updated`,
-        message: `Order status changed to ${stepMeta?.label || input.status}.`,
-        type: 'order',
-        orderId,
-      });
-    }
+    await this.notificationService.createNotification({
+      vendorId,
+      title: `Order #${orderId} Updated`,
+      message: `Order status changed to ${stepMeta?.label || input.status}.`,
+      type: 'order',
+      orderId,
+    });
 
     return this.formatOrderRecord(updated as unknown as VendorOrderRecord);
   }

@@ -37,6 +37,10 @@ export interface OrderClientModel {
   }[];
   shopId: string;
   shopName: string;
+  storeLocation?: {
+    latitude: number;
+    longitude: number;
+  };
   deliveryAddress: {
     id: string;
     tag: string;
@@ -46,6 +50,8 @@ export interface OrderClientModel {
     city: string;
     pincode: string;
     contactPhone: string;
+    latitude?: number;
+    longitude?: number;
     isDefault?: boolean;
     displayAddress?: string;
   };
@@ -132,6 +138,12 @@ export class OrderService {
       id: o.id,
       shopId: o.storeId,
       shopName: o.store ? o.store.name : 'Style Studio',
+      storeLocation: o.store
+        ? {
+            latitude: o.store.latitude,
+            longitude: o.store.longitude,
+          }
+        : undefined,
       deliveryAddress: {
         id: o.deliveryAddress.id,
         tag: o.deliveryAddress.tag === 'HOME' ? 'Home' : 'Work',
@@ -141,6 +153,8 @@ export class OrderService {
         city: o.deliveryAddress.city,
         pincode: o.deliveryAddress.pincode,
         contactPhone: o.deliveryAddress.contactPhone,
+        latitude: o.deliveryAddress.latitude,
+        longitude: o.deliveryAddress.longitude,
         displayAddress: `${o.deliveryAddress.houseNo}, ${o.deliveryAddress.area}, ${o.deliveryAddress.city}`,
       },
       items: o.items.map((i) => ({
@@ -184,41 +198,60 @@ export class OrderService {
 
   private async resolveOrderVariantId(
     productId: string,
+    productName: string,
     size: string,
-    color: string
+    color: string,
+    quantity: number
   ): Promise<string> {
     const variants = await prisma.productVariant.findMany({
       where: { productId },
       orderBy: { createdAt: 'asc' },
     });
 
+    if (variants.length === 0) {
+      const created = await prisma.productVariant.create({
+        data: {
+          productId,
+          size: size.trim() || 'M',
+          color: color.trim() || 'Default',
+          stockQuantity: 10,
+          sku: `SKU-${productId.slice(0, 6)}-${Date.now()}`,
+          isActive: true,
+        },
+      });
+      return created.id;
+    }
+
     const targetSize = (size || 'M').trim().toLowerCase();
     const targetColor = (color || 'Default').trim().toLowerCase();
+    const isGenericColor = targetColor === 'default' || targetColor === 'standard';
 
     const exact = variants.find(
       (v) =>
+        v.isActive &&
         v.size.trim().toLowerCase() === targetSize &&
         v.color.trim().toLowerCase() === targetColor
     );
-    if (exact) return exact.id;
+    const bySize = variants.find(
+      (v) => v.isActive && v.size.trim().toLowerCase() === targetSize
+    );
+    const matched = exact ?? (isGenericColor ? bySize : undefined) ?? bySize;
 
-    const bySize = variants.find((v) => v.size.trim().toLowerCase() === targetSize);
-    if (bySize) return bySize.id;
+    if (!matched) {
+      throw new BadRequestError(
+        `Size ${size} is currently unavailable for ${productName}.`
+      );
+    }
 
-    const activeFirst = variants.find((v) => v.isActive) || variants[0];
-    if (activeFirst) return activeFirst.id;
+    if (matched.stockQuantity < quantity) {
+      throw new BadRequestError(
+        matched.stockQuantity <= 0
+          ? `${productName} (Size ${matched.size}) is out of stock.`
+          : `Only ${matched.stockQuantity} unit(s) available for ${productName} (Size ${matched.size}).`
+      );
+    }
 
-    const created = await prisma.productVariant.create({
-      data: {
-        productId,
-        size: size.trim() || 'M',
-        color: color.trim() || 'Default',
-        stockQuantity: 10,
-        sku: `SKU-${productId.slice(0, 6)}-${Date.now()}`,
-        isActive: true,
-      },
-    });
-    return created.id;
+    return matched.id;
   }
 
   private toPrismaAddressTag(rawTag?: string): AddressTag {
@@ -351,6 +384,12 @@ export class OrderService {
         : null;
 
       if (userRecord && storeRecord) {
+        if (!storeRecord.isOpen) {
+          throw new BadRequestError(
+            `${storeRecord.name} is currently closed and not accepting orders.`
+          );
+        }
+
         let dbAddress = await prisma.address.findFirst({
           where: { id: selectedAddress.id, userId },
         });
@@ -390,8 +429,10 @@ export class OrderService {
             cart.items.map(async (item) => {
               const variantId = await this.resolveOrderVariantId(
                 item.product.id,
+                item.product.name,
                 item.selectedSize,
-                item.selectedColor
+                item.selectedColor,
+                item.quantity
               );
               return {
                 productId: item.product.id,
@@ -439,6 +480,12 @@ export class OrderService {
           );
           orderData = this.mapToClientModel(persisted);
 
+          TrackingGateway.emitStoreOrderEvent(storeRecord.id, {
+            orderId,
+            status: 'ORDER_PLACED',
+            type: 'NEW_ORDER',
+          });
+
           // Notify store owner in Vendor App
           const vendorId =
             storeRecord.vendorId ||
@@ -455,6 +502,9 @@ export class OrderService {
         }
       }
     } catch (e) {
+      if (e instanceof BadRequestError) {
+        throw e;
+      }
       logger.warn(`PostgreSQL createOrder fallback for user ${userId}: ${(e as Error)?.message || e}`);
     }
 
@@ -703,6 +753,10 @@ export class OrderService {
       await this.orderRepo.updateStatus(orderId, 'CANCELLED' as OrderStatusEnum, input.reason);
       const dbOrder = await this.orderRepo.findById(orderId);
       if (dbOrder?.storeId) {
+        TrackingGateway.emitStoreOrderEvent(dbOrder.storeId, {
+          orderId,
+          status: 'CANCELLED',
+        });
         const vendorId =
           dbOrder.store?.vendorId ||
           (await prisma.vendor.findFirst({ where: { storeId: dbOrder.storeId }, select: { id: true } }))?.id;
@@ -726,10 +780,24 @@ export class OrderService {
   }
 
   async requestReturn(userId: string, input: ReturnOrderInput): Promise<OrderClientModel> {
-    const orderId = input.orderId || (await this.getUserOrders(userId))[0]?.id;
-    const order = await this.getOrderById(orderId, userId);
+    const orderId = input.orderId || (await this.getUserOrders(userId, false))[0]?.id;
+    if (!orderId) {
+      throw new NotFoundError('Order not found for return request');
+    }
+    const order = await this.getOrderById(orderId, userId, false);
+    if (order.orderStatus !== 'DELIVERED') {
+      throw new BadRequestError('Return or size exchange can only be requested after delivery.');
+    }
 
-    const returnStatus = `Return Requested: ${input.reason} (Pickup scheduled within 24 hours)`;
+    const requestType = input.type === 'EXCHANGE' ? 'EXCHANGE' : 'RETURN';
+    const sizeNote =
+      requestType === 'EXCHANGE' && input.preferredSize
+        ? ` (New Size: ${input.preferredSize})`
+        : '';
+    const returnStatus =
+      requestType === 'EXCHANGE'
+        ? `Size Exchange Requested${sizeNote}: ${input.reason} (Pickup scheduled within 30 mins)`
+        : `Return Requested: ${input.reason} (Pickup scheduled within 30 mins)`;
 
     const updated: OrderClientModel = {
       ...order,
@@ -742,6 +810,29 @@ export class OrderService {
 
     try {
       await this.orderRepo.updateReturnStatus(orderId, returnStatus);
+      const dbOrder = await this.orderRepo.findById(orderId);
+      if (dbOrder?.storeId) {
+        TrackingGateway.emitStoreOrderEvent(dbOrder.storeId, {
+          orderId,
+          type: requestType,
+          returnStatus,
+        });
+        const vendorId =
+          dbOrder.store?.vendorId ||
+          (await prisma.vendor.findFirst({ where: { storeId: dbOrder.storeId }, select: { id: true } }))?.id;
+        if (vendorId) {
+          await this.vendorNotificationService.createNotification({
+            vendorId,
+            title:
+              requestType === 'EXCHANGE'
+                ? `Size Exchange Requested #${orderId}`
+                : `Return Requested #${orderId}`,
+            message: `${returnStatus}`,
+            type: 'order',
+            orderId,
+          });
+        }
+      }
     } catch {
       // offline fallback
     }

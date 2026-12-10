@@ -143,6 +143,11 @@ export class DeliveryOrderService {
       OrderStatusEnum.PARTNER_ASSIGNED,
       stepMeta.stepIndex
     );
+    TrackingGateway.emitStoreOrderEvent(assignedOrder.storeId, {
+      orderId,
+      status: OrderStatusEnum.PARTNER_ASSIGNED,
+      stepIndex: stepMeta.stepIndex,
+    });
 
     if (assignedOrder.store.vendorId) {
       try {
@@ -209,6 +214,11 @@ export class DeliveryOrderService {
         nextStatus,
         stepMeta.stepIndex
       );
+      TrackingGateway.emitStoreOrderEvent(updatedOrder.storeId, {
+        orderId,
+        status: nextStatus,
+        stepIndex: stepMeta.stepIndex,
+      });
     }
 
     if (nextStatus === OrderStatusEnum.DELIVERED && updatedOrder.store.vendorId) {

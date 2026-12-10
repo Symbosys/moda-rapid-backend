@@ -141,21 +141,36 @@ export class OrderRepository {
     cancellationReason?: string,
     returnStatus?: string
   ): Promise<OrderWithRelations> {
-    return prisma.order.update({
-      where: { id: orderId },
-      data: {
-        orderStatus: status,
-        ...(cancellationReason ? { cancellationReason } : {}),
-        ...(returnStatus ? { returnStatus } : {}),
-      },
-      include: {
-        store: true,
-        deliveryAddress: true,
-        items: true,
-        assignment: {
-          include: { partner: true },
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          orderStatus: status,
+          ...(cancellationReason ? { cancellationReason } : {}),
+          ...(returnStatus ? { returnStatus } : {}),
         },
-      },
+        include: {
+          store: true,
+          deliveryAddress: true,
+          items: true,
+          assignment: {
+            include: { partner: true },
+          },
+        },
+      });
+
+      if (status === OrderStatusEnum.CANCELLED) {
+        for (const item of updated.items) {
+          if (item.variantId) {
+            await tx.productVariant.updateMany({
+              where: { id: item.variantId },
+              data: { stockQuantity: { increment: item.quantity } },
+            });
+          }
+        }
+      }
+
+      return updated;
     });
   }
 }

@@ -27,9 +27,13 @@ export interface TrackingDataResponse {
     area: string;
     city: string;
     pincode: string;
+    latitude?: number;
+    longitude?: number;
   };
   store: {
     name: string;
+    latitude?: number;
+    longitude?: number;
   };
 }
 
@@ -72,9 +76,13 @@ export class TrackingService {
         area: order.deliveryAddress.area,
         city: order.deliveryAddress.city,
         pincode: order.deliveryAddress.pincode,
+        latitude: order.deliveryAddress.latitude,
+        longitude: order.deliveryAddress.longitude,
       },
       store: {
         name: order.shopName,
+        latitude: order.storeLocation?.latitude,
+        longitude: order.storeLocation?.longitude,
       },
     };
   }

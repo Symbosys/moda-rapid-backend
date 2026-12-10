@@ -29,6 +29,15 @@ export class TrackingGateway {
         socket.emit('partner_room_joined', { room, connected: true });
       });
 
+      // Vendor joins store room to receive live new orders and rider status updates
+      socket.on('join_store_room', (data: { storeId?: string }) => {
+        const storeId = data?.storeId?.trim();
+        if (!storeId) return;
+        const room = `store:${storeId}`;
+        socket.join(room);
+        socket.emit('store_room_joined', { room, connected: true });
+      });
+
       // Rider streams live GPS coordinates for an active order
       socket.on(
         'partner:location_update',
@@ -89,6 +98,15 @@ export class TrackingGateway {
   static emitDispatchOffer(partnerId: string, payload: Record<string, unknown>): void {
     if (!this.io) return;
     this.io.to(`partner:${partnerId}`).emit('delivery:new_request', {
+      ...payload,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  static emitStoreOrderEvent(storeId: string, payload: Record<string, unknown>): void {
+    if (!this.io || !storeId) return;
+    this.io.to(`store:${storeId}`).emit('store:order_update', {
+      storeId,
       ...payload,
       timestamp: new Date().toISOString(),
     });

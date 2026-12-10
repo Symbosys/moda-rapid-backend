@@ -2,14 +2,9 @@ import { z } from 'zod';
 
 export const UpdateVendorOrderStatusSchema = z.object({
   status: z.enum([
-    'ORDER_PLACED',
     'ORDER_ACCEPTED',
     'PREPARING_ORDER',
     'READY_FOR_PICKUP',
-    'PARTNER_ASSIGNED',
-    'PICKED_UP',
-    'OUT_FOR_DELIVERY',
-    'DELIVERED',
     'CANCELLED',
   ]),
   notes: z.string().optional(),

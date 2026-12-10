@@ -42,7 +42,10 @@ export class OrderController {
 
   requestReturn = async (req: Request, res: Response): Promise<void> => {
     const userId = req.user!.userId;
-    const order = await this.orderService.requestReturn(userId, req.body);
+    const order = await this.orderService.requestReturn(userId, {
+      ...req.body,
+      orderId: req.params.id || req.body?.orderId,
+    });
     ApiResponse.success(res, order, 'Return requested successfully', HttpStatus.OK);
   };
 }

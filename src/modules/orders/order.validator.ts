@@ -33,6 +33,8 @@ export const CancelOrderSchema = z.object({
 
 export const ReturnOrderSchema = z.object({
   orderId: z.string().optional(),
+  type: z.enum(['RETURN', 'EXCHANGE']).optional().default('RETURN'),
+  preferredSize: z.string().trim().optional(),
   reason: z.string().min(5, 'Return reason must be at least 5 characters'),
   pickupDate: z.string().optional(),
 });
