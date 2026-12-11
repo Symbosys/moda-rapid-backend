@@ -13,6 +13,7 @@ export interface PushMessagePayload {
   body: string;
   channelId: string;
   sound?: string;
+  dataOnly?: boolean;
   data?: Record<string, string>;
 }
 
@@ -131,31 +132,44 @@ export class PushNotificationService {
     }
 
     try {
-      await messaging.send({
-        token: cleanToken,
-        data: {
-          title: payload.title,
-          body: payload.body,
-          channelId: payload.channelId,
-          ...(payload.sound ? { sound: payload.sound } : {}),
-          ...(payload.data || {}),
-        },
-        notification: {
-          title: payload.title,
-          body: payload.body,
-        },
-        android: {
-          priority: 'high',
-          ttl: 60 * 1000,
-          notification: {
-            channelId: payload.channelId,
-            sound: payload.sound || 'default',
-            priority: 'max',
-            defaultVibrateTimings: true,
-            visibility: 'public',
-          },
-        },
-      });
+      const baseData = {
+        title: payload.title,
+        body: payload.body,
+        channelId: payload.channelId,
+        ...(payload.sound ? { sound: payload.sound } : {}),
+        ...(payload.data || {}),
+      };
+
+      await messaging.send(
+        payload.dataOnly
+          ? {
+              token: cleanToken,
+              data: baseData,
+              android: {
+                priority: 'high',
+                ttl: 60 * 1000,
+              },
+            }
+          : {
+              token: cleanToken,
+              data: baseData,
+              notification: {
+                title: payload.title,
+                body: payload.body,
+              },
+              android: {
+                priority: 'high',
+                ttl: 60 * 1000,
+                notification: {
+                  channelId: payload.channelId,
+                  sound: payload.sound || 'default',
+                  priority: 'max',
+                  defaultVibrateTimings: true,
+                  visibility: 'public',
+                },
+              },
+            }
+      );
       return { sent: true, invalidToken: false };
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
@@ -197,6 +211,7 @@ export class PushNotificationService {
         body: params.body,
         channelId: 'vendor_order_ring',
         sound: shouldRing ? 'order_ring' : 'default',
+        dataOnly: true,
         data: {
           type: params.type || 'NEW_ORDER',
           orderId: params.orderId || '',
@@ -240,6 +255,7 @@ export class PushNotificationService {
         body: params.body,
         channelId: 'rider_order_ring',
         sound: 'order_ring',
+        dataOnly: true,
         data: {
           type: params.type || 'DISPATCH_OFFER',
           orderId: params.orderId || '',

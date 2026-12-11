@@ -5,6 +5,8 @@ dist
 .env
 .env.*
 !.env.example
+secrets
+firebase-*.json
 logs
 uploads
 *.log

@@ -31,6 +31,12 @@ services:
       CALLBACK_URL: "https://api.mintarestro.com/api/v1/minta-restro/order/phonepe/callback"
 
       NODE_ENV: production
+      FIREBASE_CUSTOMER_SERVICE_ACCOUNT_PATH: /app/secrets/firebase-customer.json
+      FIREBASE_VENDOR_SERVICE_ACCOUNT_PATH: /app/secrets/firebase-vendor.json
+      FIREBASE_DELIVERY_SERVICE_ACCOUNT_PATH: /app/secrets/firebase-delivery.json
+
+    volumes:
+      - ./secrets:/app/secrets:ro
 
     ports:
       - "4003:3000"
