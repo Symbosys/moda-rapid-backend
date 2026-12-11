@@ -9,6 +9,7 @@ import {
   VerifyVendorOtpSchema,
   RefreshVendorTokenSchema,
   VendorAnalyticsQuerySchema,
+  UpdateVendorFcmTokenSchema,
 } from './vendor.validator';
 import { asyncHandler } from '../../common/utils/async-handler';
 import { authenticate, optionalAuthenticate } from '../../common/middlewares/auth.middleware';
@@ -45,6 +46,18 @@ router.put(
   authenticate,
   validateRequest({ body: UpdateVendorProfileSchema }),
   asyncHandler(controller.updateProfile)
+);
+router.patch(
+  '/fcm-token',
+  authenticate,
+  validateRequest({ body: UpdateVendorFcmTokenSchema }),
+  asyncHandler(controller.saveFcmToken)
+);
+router.post(
+  '/fcm-token',
+  authenticate,
+  validateRequest({ body: UpdateVendorFcmTokenSchema }),
+  asyncHandler(controller.saveFcmToken)
 );
 router.get('/dashboard', authenticate, asyncHandler(controller.getDashboard));
 router.get(

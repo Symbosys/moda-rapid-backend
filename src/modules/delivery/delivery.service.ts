@@ -497,4 +497,16 @@ export class DeliveryService {
       incomingRequest,
     };
   }
+
+  async saveFcmToken(
+    partnerId: string,
+    fcmToken: string
+  ): Promise<{ updated: boolean }> {
+    const { prisma } = await import('../../config/database');
+    await prisma.deliveryPartner.updateMany({
+      where: { id: partnerId },
+      data: { fcmToken },
+    });
+    return { updated: true };
+  }
 }

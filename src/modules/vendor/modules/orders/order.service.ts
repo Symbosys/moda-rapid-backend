@@ -3,6 +3,7 @@ import { prisma } from '../../../../config/database';
 import { OrderStatusStepMap, OrderStatusType } from '../../../../common/constants/order-status';
 import { BadRequestError, NotFoundError } from '../../../../common/errors/app-error';
 import { logger } from '../../../../common/utils/logger';
+import { PushNotificationService } from '../../../../common/services/push-notification.service';
 import { TrackingGateway } from '../../../tracking/tracking.gateway';
 import {
   OrderWithDeliveryDetails,
@@ -272,6 +273,38 @@ export class VendorOrderService {
       orderId,
     });
 
+    if (existing.userId) {
+      const customerMessages: Record<string, { title: string; body: string }> = {
+        ORDER_ACCEPTED: {
+          title: 'Order Accepted! 🛍️',
+          body: `${existing.store?.name || 'Store'} accepted your order #${orderId}.`,
+        },
+        PREPARING_ORDER: {
+          title: 'Packing Your Clothes 🏷️',
+          body: `Your order #${orderId} is being packed for 30-min delivery.`,
+        },
+        READY_FOR_PICKUP: {
+          title: 'Order Packed & Ready 📦',
+          body: `Order #${orderId} is packed and waiting for a delivery partner.`,
+        },
+        CANCELLED: {
+          title: 'Order Cancelled ⚠️',
+          body: `Your order #${orderId} was cancelled by the store.`,
+        },
+      };
+      const alert = customerMessages[input.status];
+      if (alert) {
+        await PushNotificationService.sendToCustomer({
+          userId: existing.userId,
+          title: alert.title,
+          body: alert.body,
+          orderId,
+          status: input.status,
+          type: 'ORDER',
+        });
+      }
+    }
+
     return this.formatOrderRecord(updated as unknown as VendorOrderRecord);
   }
 
@@ -318,6 +351,33 @@ export class VendorOrderService {
           partner.id,
           dto as unknown as Record<string, unknown>
         );
+
+        const offerTitle = 'New Pickup Order! 🛵';
+        const offerBody = `${fullOrder.store.name} → ${fullOrder.deliveryAddress.area} • Earn ₹${Math.round(dto.riderEarning + dto.surgeBonus)}`;
+        await prisma.deliveryNotification
+          .create({
+            data: {
+              partnerId: partner.id,
+              title: offerTitle,
+              message: offerBody,
+              category: 'order',
+              orderId,
+            },
+          })
+          .catch(() => null);
+
+        await PushNotificationService.sendToDeliveryPartner({
+          partnerId: partner.id,
+          title: offerTitle,
+          body: offerBody,
+          orderId,
+          type: 'DISPATCH_OFFER',
+          extraData: {
+            storeName: fullOrder.store.name,
+            dropArea: fullOrder.deliveryAddress.area,
+            payout: String(Math.round(dto.riderEarning + dto.surgeBonus)),
+          },
+        });
       }
 
       if (candidates.length > 0) {

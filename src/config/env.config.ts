@@ -38,6 +38,16 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
   AWS_S3_BUCKET: z.string().optional(),
   AWS_S3_CUSTOM_DOMAIN: z.string().optional(),
+
+  // Firebase Cloud Messaging (supports separate JSON per Firebase project or 1 shared project)
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
+  FIREBASE_CUSTOMER_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_CUSTOMER_SERVICE_ACCOUNT_PATH: z.string().optional(),
+  FIREBASE_VENDOR_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_VENDOR_SERVICE_ACCOUNT_PATH: z.string().optional(),
+  FIREBASE_DELIVERY_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_DELIVERY_SERVICE_ACCOUNT_PATH: z.string().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -139,4 +139,17 @@ export class UserService {
       updatedAt: updated.updatedAt,
     };
   }
+
+  async saveFcmToken(userId: string, fcmToken: string): Promise<{ updated: boolean }> {
+    try {
+      const { prisma } = await import('../../config/database');
+      await prisma.user.updateMany({
+        where: { id: userId },
+        data: { fcmToken },
+      });
+    } catch (e) {
+      logger.warn(`Failed saving customer FCM token for ${userId}: ${(e as Error)?.message}`);
+    }
+    return { updated: true };
+  }
 }

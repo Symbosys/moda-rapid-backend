@@ -404,4 +404,13 @@ export class VendorService {
       topSellingProducts,
     };
   }
+
+  async saveFcmToken(vendorId: string, fcmToken: string): Promise<{ updated: boolean }> {
+    const { prisma } = await import('../../config/database');
+    await prisma.vendor.updateMany({
+      where: { id: vendorId },
+      data: { fcmToken },
+    });
+    return { updated: true };
+  }
 }

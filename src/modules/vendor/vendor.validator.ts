@@ -61,6 +61,10 @@ export const VendorAnalyticsQuerySchema = z.object({
   storeId: z.string().optional(),
 });
 
+export const UpdateVendorFcmTokenSchema = z.object({
+  fcmToken: z.string().trim().min(10, 'Valid FCM token is required').max(500),
+});
+
 export type RequestVendorOtpInput = z.infer<typeof RequestVendorOtpSchema>;
 export type VerifyVendorOtpInput = z.infer<typeof VerifyVendorOtpSchema>;
 export type RefreshVendorTokenInput = z.infer<typeof RefreshVendorTokenSchema>;
@@ -68,3 +72,4 @@ export type RegisterVendorInput = z.infer<typeof RegisterVendorSchema>;
 export type UpdateVendorProfileInput = z.infer<typeof UpdateVendorProfileSchema>;
 export type LoginVendorInput = z.infer<typeof LoginVendorSchema>;
 export type VendorAnalyticsQueryInput = z.infer<typeof VendorAnalyticsQuerySchema>;
+export type UpdateVendorFcmTokenInput = z.infer<typeof UpdateVendorFcmTokenSchema>;

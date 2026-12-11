@@ -87,6 +87,10 @@ export const UpdateRiderLocationSchema = z.object({
   orderId: z.string().trim().optional(),
 });
 
+export const UpdateDeliveryFcmTokenSchema = z.object({
+  fcmToken: z.string().trim().min(10, 'Valid FCM token is required').max(500),
+});
+
 export type RequestDeliveryOtpInput = z.infer<typeof RequestDeliveryOtpSchema>;
 export type VerifyDeliveryOtpInput = z.infer<typeof VerifyDeliveryOtpSchema>;
 export type RefreshDeliveryTokenInput = z.infer<typeof RefreshDeliveryTokenSchema>;
@@ -95,3 +99,4 @@ export type DeliveryKycSubmitInput = z.infer<typeof DeliveryKycSubmitSchema>;
 export type UpdateDeliveryProfileInput = z.infer<typeof UpdateDeliveryProfileSchema>;
 export type ToggleDutyStatusInput = z.infer<typeof ToggleDutyStatusSchema>;
 export type UpdateRiderLocationInput = z.infer<typeof UpdateRiderLocationSchema>;
+export type UpdateDeliveryFcmTokenInput = z.infer<typeof UpdateDeliveryFcmTokenSchema>;

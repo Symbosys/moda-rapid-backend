@@ -42,6 +42,7 @@ model DeliveryPartner {
   longitude        Float?
   isOnline         Boolean                @default(true)
   isAvailable      Boolean                @default(true)
+  fcmToken         String?                @db.VarChar(500)
   kycStatus        DeliveryKycStatus      @default(NOT_SUBMITTED)
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt

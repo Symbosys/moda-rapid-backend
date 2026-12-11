@@ -6,4 +6,9 @@ export const UpdateUserProfileSchema = z.object({
   avatarUrl: z.string().url('Invalid avatar URL format').optional().or(z.literal('')),
 });
 
+export const UpdateUserFcmTokenSchema = z.object({
+  fcmToken: z.string().trim().min(10, 'Valid FCM token is required').max(500),
+});
+
 export type UpdateUserProfileInput = z.infer<typeof UpdateUserProfileSchema>;
+export type UpdateUserFcmTokenInput = z.infer<typeof UpdateUserFcmTokenSchema>;

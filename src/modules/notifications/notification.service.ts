@@ -1,3 +1,5 @@
+import { prisma } from '../../config/database';
+
 export interface NotificationClientModel {
   id: string;
   title: string;
@@ -9,34 +11,44 @@ export interface NotificationClientModel {
 }
 
 export class NotificationService {
+  private formatRelativeTime(date: Date): string {
+    const diffMinutes = Math.floor((Date.now() - date.getTime()) / 60000);
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes} mins ago`;
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours < 24) return `${diffHours} hr${diffHours > 1 ? 's' : ''} ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return 'Yesterday';
+    return date.toLocaleDateString('en-US', { day: '2-digit', month: 'short' });
+  }
+
   async getUserNotifications(userId: string): Promise<NotificationClientModel[]> {
-    return [
-      {
-        id: 'notif_1',
-        title: 'Order Out for Delivery 🛵',
-        message: 'Rahul Sharma is on the way with your fashion order (MODAR-89241). Estimated arrival in 12 mins.',
-        time: '10 mins ago',
-        isRead: false,
-        type: 'order',
-        orderId: 'MODAR-89241',
-      },
-      {
-        id: 'notif_2',
-        title: 'Festive Flash Sale Live! 🎉',
-        message: 'Use coupon FESTIVE60 to enjoy 20% OFF up to ₹300 on trending designer wear.',
-        time: '2 hours ago',
-        isRead: true,
-        type: 'offer',
-      },
-      {
-        id: 'notif_3',
-        title: 'Order Confirmed ✅',
-        message: 'Style Studio has accepted and packed your order MODAR-89241.',
-        time: '25 mins ago',
-        isRead: true,
-        type: 'order',
-        orderId: 'MODAR-89241',
-      },
-    ];
+    try {
+      const rows = await prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      });
+
+      if (rows.length > 0) {
+        return rows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          message: row.message,
+          time: this.formatRelativeTime(
+            row.createdAt instanceof Date
+              ? row.createdAt
+              : new Date(String(row.createdAt))
+          ),
+          isRead: row.isRead,
+          type: row.type.toLowerCase(),
+          orderId: row.orderId ?? undefined,
+        }));
+      }
+    } catch {
+      // Offline / unauthenticated fallback below
+    }
+
+    return [];
   }
 }

@@ -10,6 +10,7 @@ model User {
   fullName      String?        @db.VarChar(100)
   email         String?        @unique @db.VarChar(150)
   avatarUrl     String?        @db.VarChar(500)
+  fcmToken      String?        @db.VarChar(500)
   role          Role           @default(CUSTOMER)
   isActive      Boolean        @default(true)
   createdAt     DateTime       @default(now())

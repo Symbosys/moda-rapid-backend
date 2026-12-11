@@ -44,6 +44,7 @@ model Vendor {
   isAudioOrderAlerts     Boolean              @default(true)
   isAutoAcceptOrders     Boolean              @default(false)
   isNotificationsEnabled Boolean              @default(true)
+  fcmToken               String?              @db.VarChar(500)
   storeId                String?              @unique
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt

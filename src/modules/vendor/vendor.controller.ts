@@ -59,4 +59,9 @@ export class VendorController {
     );
     ApiResponse.success(res, analytics, 'Vendor sales analytics retrieved successfully', HttpStatus.OK);
   };
+
+  saveFcmToken = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.vendorService.saveFcmToken(req.user!.userId, req.body.fcmToken);
+    ApiResponse.success(res, result, 'Vendor FCM token saved successfully', HttpStatus.OK);
+  };
 }

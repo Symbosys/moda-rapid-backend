@@ -10,6 +10,7 @@ import { VendorNotificationService } from '../vendor/modules/notifications/notif
 import { CreateOrderInput, CancelOrderInput, ReturnOrderInput } from './order.validator';
 import { BadRequestError, NotFoundError } from '../../common/errors/app-error';
 import { CryptoUtil } from '../../common/utils/crypto';
+import { PushNotificationService } from '../../common/services/push-notification.service';
 import { TrackingGateway } from '../tracking/tracking.gateway';
 import { AddressTag, OrderStatusEnum, PaymentMethodType } from '@prisma/client';
 
@@ -486,19 +487,38 @@ export class OrderService {
             type: 'NEW_ORDER',
           });
 
-          // Notify store owner in Vendor App
+          // Notify store owner in Vendor App (DB + High-Priority Ring Push)
           const vendorId =
             storeRecord.vendorId ||
             (await prisma.vendor.findFirst({ where: { storeId: storeRecord.id }, select: { id: true } }))?.id;
           if (vendorId) {
+            const vendorTitle = 'New Order Received!';
+            const vendorMessage = `Order #${orderId} for ₹${Math.round(cart.totalAmount)} (${orderItemsPayload.length} item${orderItemsPayload.length > 1 ? 's' : ''}) received for ${storeRecord.name}.`;
             await this.vendorNotificationService.createNotification({
               vendorId,
-              title: 'New Order Received!',
-              message: `Order #${orderId} for ₹${Math.round(cart.totalAmount)} (${orderItemsPayload.length} item${orderItemsPayload.length > 1 ? 's' : ''}) received for ${storeRecord.name}.`,
+              title: vendorTitle,
+              message: vendorMessage,
               type: 'order',
               orderId,
             });
+            await PushNotificationService.sendToVendor({
+              vendorId,
+              title: vendorTitle,
+              body: vendorMessage,
+              orderId,
+              type: 'NEW_ORDER',
+            });
           }
+
+          // Save & push confirmation alert to Customer
+          await PushNotificationService.sendToCustomer({
+            userId,
+            title: 'Order Placed! 🎉',
+            body: `Your order #${orderId} has been sent to ${storeRecord.name}.`,
+            orderId,
+            status: 'ORDER_PLACED',
+            type: 'ORDER',
+          });
         }
       }
     } catch (e) {

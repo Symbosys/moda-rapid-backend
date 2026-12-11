@@ -21,4 +21,10 @@ export class UserController {
 
     ApiResponse.success(res, updated, 'Profile updated successfully', HttpStatus.OK);
   };
+
+  saveFcmToken = async (req: Request, res: Response): Promise<void> => {
+    const userId = req.user!.userId;
+    const result = await this.userService.saveFcmToken(userId, req.body.fcmToken);
+    ApiResponse.success(res, result, 'FCM token saved successfully', HttpStatus.OK);
+  };
 }

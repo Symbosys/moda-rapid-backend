@@ -1,6 +1,7 @@
 import { DeliveryKycStatus, OrderStatusEnum } from '@prisma/client';
 import { OrderStatusStepMap, OrderStatusType } from '../../../../common/constants/order-status';
 import { ForbiddenError, NotFoundError } from '../../../../common/errors/app-error';
+import { PushNotificationService } from '../../../../common/services/push-notification.service';
 import { CryptoUtil } from '../../../../common/utils/crypto';
 import { logger } from '../../../../common/utils/logger';
 import { TrackingGateway } from '../../../tracking/tracking.gateway';
@@ -165,6 +166,17 @@ export class DeliveryOrderService {
       }
     }
 
+    if (assignedOrder.userId) {
+      await PushNotificationService.sendToCustomer({
+        userId: assignedOrder.userId,
+        title: 'Delivery Partner Assigned 🛵',
+        body: `${partner.name || 'Rider'} is heading to ${assignedOrder.store.name} to pick up order #${orderId}.`,
+        orderId,
+        status: OrderStatusEnum.PARTNER_ASSIGNED,
+        type: 'ORDER',
+      });
+    }
+
     return toDeliveryOrderTaskDto(
       assignedOrder,
       partner.latitude,
@@ -219,6 +231,41 @@ export class DeliveryOrderService {
         status: nextStatus,
         stepIndex: stepMeta.stepIndex,
       });
+    }
+
+    if (updatedOrder.userId) {
+      const stageMessages: Partial<
+        Record<OrderStatusEnum, { title: string; body: string }>
+      > = {
+        PICKED_UP: {
+          title: 'Order Picked Up 📦',
+          body: `${partner.name || 'Your rider'} picked up your fashion order #${orderId}.`,
+        },
+        OUT_FOR_DELIVERY: {
+          title: 'Out for 30-Min Delivery! ⚡',
+          body: `${partner.name || 'Your rider'} is on the way with order #${orderId}. Keep Delivery OTP ready.`,
+        },
+        DELIVERED: {
+          title: 'Order Delivered! ✨',
+          body: `Your ModaRappid order #${orderId} has been delivered cleanly. Thank you for shopping with us!`,
+        },
+        CANCELLED: {
+          title: 'Order Cancelled ⚠️',
+          body: `Order #${orderId} was cancelled.`,
+        },
+      };
+
+      const msg = stageMessages[nextStatus];
+      if (msg) {
+        await PushNotificationService.sendToCustomer({
+          userId: updatedOrder.userId,
+          title: msg.title,
+          body: msg.body,
+          orderId,
+          status: nextStatus,
+          type: 'ORDER',
+        });
+      }
     }
 
     if (nextStatus === OrderStatusEnum.DELIVERED && updatedOrder.store.vendorId) {

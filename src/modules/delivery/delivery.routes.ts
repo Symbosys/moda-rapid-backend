@@ -15,6 +15,7 @@ import {
   ToggleDutyStatusSchema,
   UpdateDeliveryProfileSchema,
   UpdateRiderLocationSchema,
+  UpdateDeliveryFcmTokenSchema,
   VerifyDeliveryOtpSchema,
 } from './delivery.validator';
 import { deliveryUploadRoutes } from './modules/upload/upload.routes';
@@ -123,6 +124,20 @@ router.get(
   authenticate,
   requireDeliveryPartner,
   asyncHandler(controller.getDashboard)
+);
+router.patch(
+  '/fcm-token',
+  authenticate,
+  requireDeliveryPartner,
+  validateRequest({ body: UpdateDeliveryFcmTokenSchema }),
+  asyncHandler(controller.saveFcmToken)
+);
+router.post(
+  '/fcm-token',
+  authenticate,
+  requireDeliveryPartner,
+  validateRequest({ body: UpdateDeliveryFcmTokenSchema }),
+  asyncHandler(controller.saveFcmToken)
 );
 
 router.use('/orders', deliveryOrderRoutes);

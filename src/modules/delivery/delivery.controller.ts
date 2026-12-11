@@ -165,4 +165,17 @@ export class DeliveryController {
       HttpStatus.OK
     );
   };
+
+  saveFcmToken = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.deliveryService.saveFcmToken(
+      this.getPartnerId(req),
+      req.body.fcmToken
+    );
+    ApiResponse.success(
+      res,
+      result,
+      'Rider FCM token saved successfully',
+      HttpStatus.OK
+    );
+  };
 }
