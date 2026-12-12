@@ -304,6 +304,10 @@ export class VendorService {
       return totalStock > 0 && totalStock <= 5;
     }).length;
 
+    const activeOrders = orders.filter(
+      (o) => !['DELIVERED', 'CANCELLED'].includes(String(o.orderStatus))
+    );
+
     return {
       vendor,
       store,
@@ -324,7 +328,7 @@ export class VendorService {
         openingTime: store?.openingTime || '09:00 AM',
         closingTime: store?.closingTime || '10:00 PM',
       },
-      recentOrders: orders.slice(0, 5),
+      recentOrders: activeOrders.slice(0, 20),
     };
   }
 
