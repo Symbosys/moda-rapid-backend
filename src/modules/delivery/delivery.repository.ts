@@ -370,7 +370,13 @@ export class DeliveryRepository {
   ): Promise<OrderWithDeliveryDetails[]> {
     return prisma.order.findMany({
       where: {
-        orderStatus: OrderStatusEnum.READY_FOR_PICKUP,
+        orderStatus: {
+          in: [
+            OrderStatusEnum.ORDER_ACCEPTED,
+            OrderStatusEnum.PREPARING_ORDER,
+            OrderStatusEnum.READY_FOR_PICKUP,
+          ],
+        },
         assignment: { is: null },
         rejections: {
           none: { partnerId },

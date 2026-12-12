@@ -51,7 +51,13 @@ export class DeliveryOrderRepository {
     if (normalized === 'UPCOMING' || normalized === 'READY_FOR_PICKUP') {
       return prisma.order.findMany({
         where: {
-          orderStatus: OrderStatusEnum.READY_FOR_PICKUP,
+          orderStatus: {
+            in: [
+              OrderStatusEnum.ORDER_ACCEPTED,
+              OrderStatusEnum.PREPARING_ORDER,
+              OrderStatusEnum.READY_FOR_PICKUP,
+            ],
+          },
           assignment: { is: null },
           rejections: { none: { partnerId } },
         },
@@ -117,7 +123,14 @@ export class DeliveryOrderRepository {
       const claimed = await tx.order.updateMany({
         where: {
           id: input.orderId,
-          orderStatus: OrderStatusEnum.READY_FOR_PICKUP,
+          orderStatus: {
+            in: [
+              OrderStatusEnum.ORDER_ACCEPTED,
+              OrderStatusEnum.PREPARING_ORDER,
+              OrderStatusEnum.READY_FOR_PICKUP,
+            ],
+          },
+          assignment: { is: null },
         },
         data: {
           orderStatus: OrderStatusEnum.PARTNER_ASSIGNED,

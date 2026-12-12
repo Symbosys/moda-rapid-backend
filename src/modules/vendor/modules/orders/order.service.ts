@@ -261,7 +261,7 @@ export class VendorOrderService {
       });
     }
 
-    if (input.status === OrderStatusEnum.READY_FOR_PICKUP) {
+        if (input.status === OrderStatusEnum.ORDER_ACCEPTED || input.status === OrderStatusEnum.READY_FOR_PICKUP) {
       await this.dispatchOrderToOnlineRiders(orderId);
     }
 
@@ -382,7 +382,7 @@ export class VendorOrderService {
 
       if (candidates.length > 0) {
         logger.info(
-          `Dispatched READY_FOR_PICKUP order ${orderId} to ${candidates.length} online rider(s)`
+          `Dispatched ${fullOrder.orderStatus} order ${orderId} to ${candidates.length} online rider(s)`
         );
       }
     } catch (err) {

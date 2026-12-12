@@ -4,6 +4,8 @@ import { OrderStatus, OrderStatusType } from '../../common/constants/order-statu
 export const DELIVERY_ROLE = 'DELIVERY_PARTNER' as const;
 
 export const VALID_DELIVERY_TRANSITIONS: Record<string, OrderStatusType[]> = {
+  [OrderStatus.ORDER_ACCEPTED]: [OrderStatus.PARTNER_ASSIGNED],
+  [OrderStatus.PREPARING_ORDER]: [OrderStatus.PARTNER_ASSIGNED],
   [OrderStatus.READY_FOR_PICKUP]: [OrderStatus.PARTNER_ASSIGNED],
   [OrderStatus.PARTNER_ASSIGNED]: [OrderStatus.PICKED_UP, OrderStatus.CANCELLED],
   [OrderStatus.PICKED_UP]: [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.CANCELLED],

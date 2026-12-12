@@ -164,8 +164,10 @@ export class PushNotificationService {
                   channelId: payload.channelId,
                   sound: payload.sound || 'default',
                   priority: 'max',
+                  defaultSound: payload.sound ? false : true,
                   defaultVibrateTimings: true,
                   visibility: 'public',
+                  clickAction: 'FLUTTER_NOTIFICATION_CLICK',
                 },
               },
             }
@@ -209,13 +211,14 @@ export class PushNotificationService {
       const result = await this.sendRaw('vendor', vendor.fcmToken, {
         title: params.title,
         body: params.body,
-        channelId: 'vendor_order_ring',
+        channelId: 'vendor_order_ring_v2',
         sound: shouldRing ? 'order_ring' : 'default',
-        dataOnly: true,
+        dataOnly: false,
         data: {
           type: params.type || 'NEW_ORDER',
           orderId: params.orderId || '',
           ring: shouldRing ? 'true' : 'false',
+          click_action: 'FLUTTER_NOTIFICATION_CLICK',
         },
       });
 
@@ -253,13 +256,14 @@ export class PushNotificationService {
       const result = await this.sendRaw('delivery', partner.fcmToken, {
         title: params.title,
         body: params.body,
-        channelId: 'rider_order_ring',
+        channelId: 'rider_order_ring_v2',
         sound: 'order_ring',
-        dataOnly: true,
+        dataOnly: false,
         data: {
           type: params.type || 'DISPATCH_OFFER',
           orderId: params.orderId || '',
           ring: 'true',
+          click_action: 'FLUTTER_NOTIFICATION_CLICK',
           ...(params.extraData || {}),
         },
       });
