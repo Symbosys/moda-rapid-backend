@@ -25,6 +25,10 @@ export const CreateVendorStoreSchema = z.object({
   bannerUrl: z
     .preprocess(emptyToUndefined, z.string().url('Banner URL must be a valid URL').optional())
     .default('https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80'),
+  bannerUrls: z
+    .array(z.string().url('Banner URL must be a valid URL'))
+    .max(10, 'Maximum 10 banner photos allowed')
+    .optional(),
   logoUrl: z.preprocess(emptyToUndefined, z.string().url('Logo URL must be a valid URL').optional()),
   addressText: z.string().trim().min(5, 'Full street address is required').max(500),
   city: z.string().trim().min(2, 'City is required').max(100),
