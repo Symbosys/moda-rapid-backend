@@ -3,7 +3,7 @@ import { CartRepository } from './cart.repository';
 import { ProductService, ProductClientModel } from '../products/product.service';
 import { CouponService } from '../coupons/coupon.service';
 import { AddCartItemInput, UpdateCartItemQuantityInput } from './cart.validator';
-import { ShopConflictError, NotFoundError } from '../../common/errors/app-error';
+import { NotFoundError } from '../../common/errors/app-error';
 
 export interface CartItemClientModel {
   id: string;
@@ -178,24 +178,13 @@ export class CartService {
     const product = await this.productService.getProductById(input.productId);
     const currentCart = await this.getCart(userId);
 
-    // PRD Section 6.11: Single-Store Per Order Invariant
+    // Clear existing items only when explicitly requested via replaceIfConflict
     if (
+      input.replaceIfConflict &&
       currentCart.activeShopId &&
       currentCart.activeShopId !== product.shopId &&
       currentCart.items.length > 0
     ) {
-      if (!input.replaceIfConflict) {
-        throw new ShopConflictError(
-          `Your cart contains items from '${currentCart.activeShopName}'. Discard cart and start order from '${product.shopName}'?`,
-          {
-            currentShopId: currentCart.activeShopId,
-            currentShopName: currentCart.activeShopName,
-            attemptedShopId: product.shopId,
-            attemptedShopName: product.shopName,
-          }
-        );
-      }
-      // User opted to replace cart
       await this.clearCart(userId);
     }
 
@@ -203,7 +192,9 @@ export class CartService {
       const variantId = await this.resolveVariantId(product.id, input.size, input.color);
       if (variantId && product.shopId) {
         const dbCart = await this.cartRepo.getOrCreateCart(userId);
-        await this.cartRepo.setStore(dbCart.id, product.shopId);
+        if (currentCart.items.length === 0 || input.replaceIfConflict) {
+          await this.cartRepo.setStore(dbCart.id, product.shopId);
+        }
         await this.cartRepo.upsertCartItem(
           dbCart.id,
           product.id,
@@ -315,6 +306,35 @@ export class CartService {
 
   async removeItem(userId: string, itemId: string): Promise<CartStateResponse> {
     return this.updateItemQuantity(userId, { itemId, quantity: 0 });
+  }
+
+  async removeStoreItems(userId: string, shopId: string): Promise<CartStateResponse> {
+    try {
+      const dbCart = await this.cartRepo.findByUserId(userId);
+      if (dbCart) {
+        const matchingItems = dbCart.items.filter((i) => i.product.storeId === shopId);
+        for (const item of matchingItems) {
+          await this.cartRepo.updateItemQuantity(item.id, 0);
+        }
+        if (matchingItems.length >= dbCart.items.length) {
+          await this.cartRepo.clearCartItems(dbCart.id);
+        }
+        CartService.localSessionCarts.delete(userId);
+        return await this.getCart(userId);
+      }
+    } catch {
+      // fallback to memory cart
+    }
+
+    const currentCart = await this.getCart(userId);
+    const remaining = currentCart.items.filter((i) => i.shopId !== shopId);
+    const state = this.computePriceBreakdown(
+      remaining,
+      remaining.length > 0 ? currentCart.appliedCoupon : null,
+      remaining.length > 0 ? currentCart.discount : 0
+    );
+    CartService.localSessionCarts.set(userId, state);
+    return state;
   }
 
   async clearCart(userId: string): Promise<CartStateResponse> {

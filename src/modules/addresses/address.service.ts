@@ -136,12 +136,17 @@ export class AddressService {
         const updated = await this.addressRepo.update(addressId, userId, input);
         const mapped = this.mapToClientModel(updated);
         const list = AddressService.memoryAddresses.get(userId) || [];
-        const index = list.findIndex((a: any) => a.id === addressId);
+        const baseList = input.isDefault === true
+          ? list.map((a: any) => ({ ...a, isDefault: false }))
+          : [...list];
+        const index = baseList.findIndex((a: any) => a.id === addressId);
         if (index >= 0) {
-          list[index] = mapped;
-          AddressService.memoryAddresses.set(userId, list);
-          AddressService.saveToFile();
+          baseList[index] = mapped;
+        } else {
+          baseList.push(mapped);
         }
+        AddressService.memoryAddresses.set(userId, baseList);
+        AddressService.saveToFile();
         return mapped;
       }
     } catch {
@@ -149,12 +154,15 @@ export class AddressService {
     }
 
     const list = AddressService.memoryAddresses.get(userId) || [];
-    const index = list.findIndex((a: any) => a.id === addressId);
+    const baseList = input.isDefault === true
+      ? list.map((a: any) => ({ ...a, isDefault: false }))
+      : [...list];
+    const index = baseList.findIndex((a: any) => a.id === addressId);
     if (index >= 0) {
-      list[index] = { ...list[index], ...input };
-      AddressService.memoryAddresses.set(userId, list);
+      baseList[index] = { ...baseList[index], ...input };
+      AddressService.memoryAddresses.set(userId, baseList);
       AddressService.saveToFile();
-      return list[index];
+      return baseList[index];
     }
 
     return {

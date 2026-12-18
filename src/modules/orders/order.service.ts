@@ -265,7 +265,7 @@ export class OrderService {
   async createOrder(userId: string, input: CreateOrderInput) {
     let cart = await this.cartService.getCart(userId);
 
-    if (cart.items.length === 0 && input.items && input.items.length > 0) {
+    if (input.items && input.items.length > 0) {
       const productIds = Array.from(new Set(input.items.map((i) => i.productId)));
       const dbProducts = await prisma.product.findMany({
         where: { id: { in: productIds } },
@@ -589,8 +589,13 @@ export class OrderService {
       OrderService.localOrders.set(userId, [orderData, ...userOrders]);
     }
 
-    // Clear cart upon order creation
-    await this.cartService.clearCart(userId);
+    // Clear only the ordered store's items from cart (preserving other stores in multi-store cart)
+    const orderedShopId = cart.activeShopId || cart.items[0]?.shopId;
+    if (orderedShopId && input.items && input.items.length > 0) {
+      await this.cartService.removeStoreItems(userId, orderedShopId);
+    } else {
+      await this.cartService.clearCart(userId);
+    }
 
     // Initiate payment intent
     const paymentResult = await this.paymentService.initiatePayment({
