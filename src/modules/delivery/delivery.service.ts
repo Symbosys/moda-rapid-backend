@@ -395,6 +395,9 @@ export class DeliveryService {
       input.isOnline,
       isAvailable
     );
+    if (updated.isOnline) {
+      TrackingGateway.touchPartnerHeartbeat(partnerId);
+    }
 
     return {
       partnerId: updated.id,
@@ -423,6 +426,7 @@ export class DeliveryService {
       input.latitude,
       input.longitude
     );
+    TrackingGateway.touchPartnerHeartbeat(partnerId);
 
     let activeOrderId = input.orderId?.trim() || null;
     if (!activeOrderId) {
@@ -463,10 +467,18 @@ export class DeliveryService {
       throw new NotFoundError('Delivery partner account not found');
     }
 
+    TrackingGateway.touchPartnerHeartbeat(partnerId);
+
     const [kpis, activeOrderRaw, availableOrdersRaw] = await Promise.all([
       this.deliveryRepo.getDashboardKpis(partnerId),
       this.deliveryRepo.findActiveAssignmentOrder(partnerId),
-      this.deliveryRepo.findAvailableOrdersForPartner(partnerId),
+      this.deliveryRepo.findAvailableOrdersForPartner(
+        partnerId,
+        15,
+        partner.latitude,
+        partner.longitude,
+        partner.cityZone
+      ),
     ]);
 
     const availableOrders = availableOrdersRaw.map((o) =>

@@ -1,14 +1,11 @@
-import { DeliveryKycStatus, OrderStatusEnum } from '@prisma/client';
+import { OrderStatusEnum } from '@prisma/client';
 import { prisma } from '../../../../config/database';
 import { OrderStatusStepMap, OrderStatusType } from '../../../../common/constants/order-status';
 import { BadRequestError, NotFoundError } from '../../../../common/errors/app-error';
 import { logger } from '../../../../common/utils/logger';
 import { PushNotificationService } from '../../../../common/services/push-notification.service';
 import { TrackingGateway } from '../../../tracking/tracking.gateway';
-import {
-  OrderWithDeliveryDetails,
-  toDeliveryOrderTaskDto,
-} from '../../../delivery/delivery.utils';
+import { DispatchService } from '../../../delivery/dispatch.service';
 import { VendorRepository } from '../../vendor.repository';
 import { VendorWalletService } from '../wallet/wallet.service';
 import { VendorNotificationService } from '../notifications/notification.service';
@@ -261,8 +258,14 @@ export class VendorOrderService {
       });
     }
 
-        if (input.status === OrderStatusEnum.ORDER_ACCEPTED || input.status === OrderStatusEnum.READY_FOR_PICKUP) {
-      await this.dispatchOrderToOnlineRiders(orderId);
+    if (
+      input.status === OrderStatusEnum.ORDER_ACCEPTED ||
+      input.status === OrderStatusEnum.READY_FOR_PICKUP
+    ) {
+      // Non-blocking wave dispatch so the vendor API responds immediately
+      DispatchService.enqueueOrderDispatch(orderId);
+    } else if (input.status === OrderStatusEnum.CANCELLED) {
+      DispatchService.onOrderCancelled(orderId);
     }
 
     await this.notificationService.createNotification({
@@ -306,89 +309,5 @@ export class VendorOrderService {
     }
 
     return this.formatOrderRecord(updated as unknown as VendorOrderRecord);
-  }
-
-  private async dispatchOrderToOnlineRiders(orderId: string): Promise<void> {
-    try {
-      const fullOrder = (await prisma.order.findUnique({
-        where: { id: orderId },
-        include: {
-          store: true,
-          deliveryAddress: true,
-          items: true,
-          user: { select: { id: true, fullName: true, phoneNumber: true } },
-          assignment: { include: { partner: true } },
-        },
-      })) as OrderWithDeliveryDetails | null;
-
-      if (!fullOrder || fullOrder.assignment) {
-        return;
-      }
-
-      const rejections = await prisma.orderRejection.findMany({
-        where: { orderId },
-        select: { partnerId: true },
-      });
-      const rejectedIds = rejections.map((r) => r.partnerId);
-
-      const candidates = await prisma.deliveryPartner.findMany({
-        where: {
-          isOnline: true,
-          isAvailable: true,
-          kycStatus: DeliveryKycStatus.VERIFIED,
-          ...(rejectedIds.length > 0 ? { id: { notIn: rejectedIds } } : {}),
-        },
-        take: 20,
-      });
-
-      for (const partner of candidates) {
-        const dto = toDeliveryOrderTaskDto(
-          fullOrder,
-          partner.latitude,
-          partner.longitude
-        );
-        TrackingGateway.emitDispatchOffer(
-          partner.id,
-          dto as unknown as Record<string, unknown>
-        );
-
-        const offerTitle = 'New Pickup Order! 🛵';
-        const offerBody = `${fullOrder.store.name} → ${fullOrder.deliveryAddress.area} • Earn ₹${Math.round(dto.riderEarning + dto.surgeBonus)}`;
-        await prisma.deliveryNotification
-          .create({
-            data: {
-              partnerId: partner.id,
-              title: offerTitle,
-              message: offerBody,
-              category: 'order',
-              orderId,
-            },
-          })
-          .catch(() => null);
-
-        await PushNotificationService.sendToDeliveryPartner({
-          partnerId: partner.id,
-          title: offerTitle,
-          body: offerBody,
-          orderId,
-          type: 'DISPATCH_OFFER',
-          extraData: {
-            storeName: fullOrder.store.name,
-            dropArea: fullOrder.deliveryAddress.area,
-            payout: String(Math.round(dto.riderEarning + dto.surgeBonus)),
-          },
-        });
-      }
-
-      if (candidates.length > 0) {
-        logger.info(
-          `Dispatched ${fullOrder.orderStatus} order ${orderId} to ${candidates.length} online rider(s)`
-        );
-      }
-    } catch (err) {
-      logger.warn(
-        `Unable to broadcast dispatch offer for order ${orderId}: ${(err as Error).message}`
-      );
-    }
   }
 }

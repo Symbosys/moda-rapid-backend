@@ -57,6 +57,7 @@ model DeliveryPartner {
 
   @@index([isOnline, isAvailable])
   @@index([cityZone, kycStatus])
+  @@index([isOnline, isAvailable, kycStatus, cityZone])
 }
 
 model DeliveryOtpSession {

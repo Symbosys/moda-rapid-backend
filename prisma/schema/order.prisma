@@ -43,6 +43,7 @@ model Order {
   @@index([userId])
   @@index([storeId])
   @@index([orderStatus])
+  @@index([orderStatus, placedAt])
 }
 
 model OrderItem {

@@ -8,7 +8,7 @@ import {
   OrderStatusEnum,
 } from '@prisma/client';
 import { prisma } from '../../config/database';
-import { OrderWithDeliveryDetails } from './delivery.utils';
+import { calculateDistanceKm, OrderWithDeliveryDetails } from './delivery.utils';
 
 export type DeliveryPartnerWithDetails = DeliveryPartner & {
   kyc: DeliveryKyc | null;
@@ -366,9 +366,13 @@ export class DeliveryRepository {
 
   async findAvailableOrdersForPartner(
     partnerId: string,
-    limit = 15
+    limit = 15,
+    partnerLat?: number | null,
+    partnerLng?: number | null,
+    cityZone?: string | null
   ): Promise<OrderWithDeliveryDetails[]> {
-    return prisma.order.findMany({
+    const fetchLimit = Math.max(limit * 2, 30);
+    const orders = await prisma.order.findMany({
       where: {
         orderStatus: {
           in: [
@@ -389,9 +393,42 @@ export class DeliveryRepository {
         user: { select: { id: true, fullName: true, phoneNumber: true } },
         assignment: { include: { partner: true } },
       },
-      orderBy: { placedAt: 'desc' },
-      take: limit,
+      orderBy: { placedAt: 'asc' },
+      take: fetchLimit,
     });
+
+    const normalizedZone = (cityZone || '').trim().toLowerCase();
+    const statusPriority: Partial<Record<OrderStatusEnum, number>> = {
+      [OrderStatusEnum.READY_FOR_PICKUP]: 3,
+      [OrderStatusEnum.PREPARING_ORDER]: 2,
+      [OrderStatusEnum.ORDER_ACCEPTED]: 1,
+    };
+
+    const ranked = orders.map((order) => {
+      const zoneMatch =
+        normalizedZone.length > 0 &&
+        (order.store.city || '').trim().toLowerCase() === normalizedZone
+          ? 1
+          : 0;
+      const readiness = statusPriority[order.orderStatus] ?? 0;
+      const distanceKm = calculateDistanceKm(
+        partnerLat,
+        partnerLng,
+        order.store.latitude,
+        order.store.longitude,
+        99
+      );
+      return { order, zoneMatch, readiness, distanceKm };
+    });
+
+    ranked.sort((a, b) => {
+      if (b.zoneMatch !== a.zoneMatch) return b.zoneMatch - a.zoneMatch;
+      if (b.readiness !== a.readiness) return b.readiness - a.readiness;
+      if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+      return a.order.placedAt.getTime() - b.order.placedAt.getTime();
+    });
+
+    return ranked.slice(0, limit).map((r) => r.order);
   }
 
   async getDashboardKpis(partnerId: string): Promise<{

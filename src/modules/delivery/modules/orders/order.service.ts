@@ -5,6 +5,7 @@ import { PushNotificationService } from '../../../../common/services/push-notifi
 import { CryptoUtil } from '../../../../common/utils/crypto';
 import { logger } from '../../../../common/utils/logger';
 import { TrackingGateway } from '../../../tracking/tracking.gateway';
+import { DispatchService } from '../../dispatch.service';
 import { VendorNotificationService } from '../../../vendor/modules/notifications/notification.service';
 import { VendorWalletService } from '../../../vendor/modules/wallet/wallet.service';
 import { DeliveryRepository } from '../../delivery.repository';
@@ -34,7 +35,14 @@ export class DeliveryOrderService {
       throw new NotFoundError('Delivery partner account not found');
     }
 
-    const orders = await this.deliveryRepo.findAvailableOrdersForPartner(partnerId, 20);
+    const orders = await this.deliveryRepo.findAvailableOrdersForPartner(
+      partnerId,
+      20,
+      partner.latitude,
+      partner.longitude,
+      partner.cityZone
+    );
+    TrackingGateway.touchPartnerHeartbeat(partnerId);
     return orders.map((o) =>
       toDeliveryOrderTaskDto(o, partner.latitude, partner.longitude)
     );
@@ -138,6 +146,10 @@ export class DeliveryOrderService {
       dropDistanceKm,
     });
 
+    // Immediately cancel wave timers and dismiss stale popups for all other offered riders
+    DispatchService.onOrderClaimed(orderId, partnerId);
+    TrackingGateway.touchPartnerHeartbeat(partnerId);
+
     const stepMeta = OrderStatusStepMap[OrderStatusEnum.PARTNER_ASSIGNED];
     TrackingGateway.emitOrderStatusUpdate(
       orderId,
@@ -195,6 +207,8 @@ export class DeliveryOrderService {
     }
 
     await this.orderRepo.recordOrderRejection(orderId, partnerId, reason);
+    // Advance dispatch wave immediately if all riders in the current wave declined
+    DispatchService.onOrderRejected(orderId, partnerId);
     return { orderId, rejected: true };
   }
 
@@ -220,6 +234,9 @@ export class DeliveryOrderService {
     });
 
     const stepMeta = OrderStatusStepMap[nextStatus as OrderStatusType];
+    if (nextStatus === OrderStatusEnum.CANCELLED) {
+      DispatchService.onOrderCancelled(orderId);
+    }
     if (stepMeta) {
       TrackingGateway.emitOrderStatusUpdate(
         orderId,

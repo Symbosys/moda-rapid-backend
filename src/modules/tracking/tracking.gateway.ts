@@ -3,6 +3,7 @@ import { logger } from '../../common/utils/logger';
 
 export class TrackingGateway {
   private static io: SocketIOServer | null = null;
+  private static partnerLastSeen: Map<string, number> = new Map();
 
   static initialize(ioInstance: SocketIOServer): void {
     this.io = ioInstance;
@@ -26,7 +27,15 @@ export class TrackingGateway {
         if (!partnerId) return;
         const room = `partner:${partnerId}`;
         socket.join(room);
+        this.touchPartnerHeartbeat(partnerId);
         socket.emit('partner_room_joined', { room, connected: true });
+      });
+
+      // Rider heartbeat ping to stay marked freshly online for smart dispatch
+      socket.on('partner:heartbeat', (data: { partnerId?: string }) => {
+        const partnerId = data?.partnerId?.trim();
+        if (!partnerId) return;
+        this.touchPartnerHeartbeat(partnerId);
       });
 
       // Vendor joins store room to receive live new orders and rider status updates
@@ -43,11 +52,16 @@ export class TrackingGateway {
         'partner:location_update',
         (data: {
           orderId?: string;
+          partnerId?: string;
           latitude?: number;
           longitude?: number;
           bearing?: number;
           timestamp?: string;
         }) => {
+          const partnerId = data?.partnerId?.trim();
+          if (partnerId) {
+            this.touchPartnerHeartbeat(partnerId);
+          }
           const orderId = data?.orderId?.trim();
           if (
             !orderId ||
@@ -70,6 +84,22 @@ export class TrackingGateway {
         logger.info(`WebSocket Client disconnected: ${socket.id}`);
       });
     });
+  }
+
+  static touchPartnerHeartbeat(partnerId: string): void {
+    const cleanId = partnerId.trim();
+    if (!cleanId) return;
+    this.partnerLastSeen.set(cleanId, Date.now());
+  }
+
+  static getPartnerLastSeen(partnerId: string): number | null {
+    return this.partnerLastSeen.get(partnerId.trim()) ?? null;
+  }
+
+  static isPartnerSocketOnline(partnerId: string): boolean {
+    if (!this.io) return false;
+    const room = this.io.sockets.adapter.rooms.get(`partner:${partnerId.trim()}`);
+    return Boolean(room && room.size > 0);
   }
 
   static emitOrderStatusUpdate(orderId: string, status: string, stepIndex: number): void {
@@ -101,6 +131,37 @@ export class TrackingGateway {
       ...payload,
       timestamp: new Date().toISOString(),
     });
+  }
+
+  static emitDispatchOfferClaimed(
+    partnerIds: string[],
+    orderId: string,
+    claimedByPartnerId?: string
+  ): void {
+    if (!this.io || partnerIds.length === 0) return;
+    const payload = {
+      orderId,
+      status: claimedByPartnerId ? 'CLAIMED' : 'CANCELLED',
+      claimedByPartnerId: claimedByPartnerId || null,
+      timestamp: new Date().toISOString(),
+    };
+    for (const partnerId of partnerIds) {
+      if (!partnerId || partnerId === claimedByPartnerId) continue;
+      this.io.to(`partner:${partnerId}`).emit('delivery:request_claimed', payload);
+    }
+  }
+
+  static emitDispatchOfferExpired(partnerIds: string[], orderId: string): void {
+    if (!this.io || partnerIds.length === 0) return;
+    const payload = {
+      orderId,
+      status: 'EXPIRED',
+      timestamp: new Date().toISOString(),
+    };
+    for (const partnerId of partnerIds) {
+      if (!partnerId) continue;
+      this.io.to(`partner:${partnerId}`).emit('delivery:request_expired', payload);
+    }
   }
 
   static emitStoreOrderEvent(storeId: string, payload: Record<string, unknown>): void {

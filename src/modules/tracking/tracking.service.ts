@@ -45,11 +45,11 @@ export class TrackingService {
 
     const milestoneSteps = [
       { status: 'ORDER_PLACED', label: 'Order Placed', stepIndex: 1 },
-      { status: 'ORDER_ACCEPTED', label: 'Order Accepted by Shop', stepIndex: 2 },
-      { status: 'PREPARING_ORDER', label: 'Preparing Your Order', stepIndex: 3 },
-      { status: 'READY_FOR_PICKUP', label: 'Ready for Pickup', stepIndex: 4 },
+      { status: 'ORDER_ACCEPTED', label: 'Order Accepted by Boutique', stepIndex: 2 },
+      { status: 'PREPARING_ORDER', label: 'Packing Your Clothes', stepIndex: 3 },
+      { status: 'READY_FOR_PICKUP', label: 'Packed & Ready for Pickup', stepIndex: 4 },
       { status: 'PARTNER_ASSIGNED', label: 'Delivery Partner Assigned', stepIndex: 5 },
-      { status: 'PICKED_UP', label: 'Picked Up', stepIndex: 6 },
+      { status: 'PICKED_UP', label: 'Outfit Picked Up', stepIndex: 6 },
       { status: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', stepIndex: 7 },
       { status: 'DELIVERED', label: 'Delivered', stepIndex: 8 },
     ];

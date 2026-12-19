@@ -281,6 +281,106 @@ export class PushNotificationService {
     }
   }
 
+  /**
+   * Sends a single multicast FCM push batch to multiple delivery partners in parallel
+   * (up to 500 tokens per request) and cleans up invalid tokens in bulk.
+   */
+  static async sendToDeliveryPartnersBatch(params: {
+    targets: Array<{ partnerId: string; fcmToken: string | null | undefined }>;
+    title: string;
+    body: string;
+    orderId?: string;
+    type?: string;
+    extraData?: Record<string, string>;
+  }): Promise<{ sentCount: number; failedCount: number }> {
+    const validTargets = params.targets
+      .map((t) => ({ partnerId: t.partnerId, token: t.fcmToken?.trim() || '' }))
+      .filter((t) => t.token.length > 0);
+
+    if (validTargets.length === 0) {
+      return { sentCount: 0, failedCount: 0 };
+    }
+
+    const messaging = this.getMessaging('delivery');
+    if (!messaging) {
+      return { sentCount: 0, failedCount: 0 };
+    }
+
+    let sentCount = 0;
+    let failedCount = 0;
+    const invalidPartnerIds: string[] = [];
+
+    const chunkSize = 500;
+    for (let i = 0; i < validTargets.length; i += chunkSize) {
+      const chunk = validTargets.slice(i, i + chunkSize);
+      const tokens = chunk.map((c) => c.token);
+      try {
+        const res = await messaging.sendEachForMulticast({
+          tokens,
+          notification: {
+            title: params.title,
+            body: params.body,
+          },
+          data: {
+            title: params.title,
+            body: params.body,
+            channelId: 'rider_order_ring_v2',
+            sound: 'order_ring',
+            type: params.type || 'DISPATCH_OFFER',
+            orderId: params.orderId || '',
+            ring: 'true',
+            click_action: 'FLUTTER_NOTIFICATION_CLICK',
+            ...(params.extraData || {}),
+          },
+          android: {
+            priority: 'high',
+            ttl: 60 * 1000,
+            notification: {
+              channelId: 'rider_order_ring_v2',
+              sound: 'order_ring',
+              priority: 'max',
+              defaultSound: false,
+              defaultVibrateTimings: true,
+              visibility: 'public',
+              clickAction: 'FLUTTER_NOTIFICATION_CLICK',
+            },
+          },
+        });
+
+        sentCount += res.successCount;
+        failedCount += res.failureCount;
+
+        res.responses.forEach((resp, idx) => {
+          if (!resp.success) {
+            const code = resp.error?.code || '';
+            if (
+              code === 'messaging/registration-token-not-registered' ||
+              code === 'messaging/invalid-registration-token'
+            ) {
+              invalidPartnerIds.push(chunk[idx].partnerId);
+            }
+          }
+        });
+      } catch (err) {
+        failedCount += chunk.length;
+        logger.warn(
+          `Batch FCM push to delivery partners failed: ${(err as Error).message}`
+        );
+      }
+    }
+
+    if (invalidPartnerIds.length > 0) {
+      await prisma.deliveryPartner
+        .updateMany({
+          where: { id: { in: invalidPartnerIds } },
+          data: { fcmToken: null },
+        })
+        .catch(() => null);
+    }
+
+    return { sentCount, failedCount };
+  }
+
   static async sendToCustomer(params: {
     userId: string;
     title: string;
