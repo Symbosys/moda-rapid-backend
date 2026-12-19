@@ -4,6 +4,9 @@ import { UserRepository } from './user.repository';
 import { NotFoundError } from '../../common/errors/app-error';
 import { UpdateUserProfileInput } from './user.validator';
 import { logger } from '../../common/utils/logger';
+import { AddressService } from '../addresses/address.service';
+import { CartService } from '../cart/cart.service';
+import { OrderService } from '../orders/order.service';
 
 export class UserService {
   public static readonly memoryProfiles = new Map<string, any>();
@@ -50,7 +53,7 @@ export class UserService {
 
   static getStaticProfile(key: string) {
     UserService.loadFromFile();
-    return UserService.memoryProfiles.get(key) || UserService.memoryProfiles.get('default');
+    return UserService.memoryProfiles.get(key);
   }
 
   async getProfile(userId: string, phoneNumber?: string) {
@@ -67,8 +70,7 @@ export class UserService {
     }
 
     const cached = UserService.memoryProfiles.get(userId) ||
-      (phoneNumber ? UserService.memoryProfiles.get(phoneNumber) : null) ||
-      UserService.memoryProfiles.get('default');
+      (phoneNumber ? UserService.memoryProfiles.get(phoneNumber) : null);
 
     if (!user) {
       user = cached || {
@@ -106,8 +108,7 @@ export class UserService {
     } catch (e) {
       logger.warn(`Prisma DB updateProfile fallback for ${userId}: ${(e as any)?.message || e}`);
       const existing = UserService.memoryProfiles.get(userId) ||
-        (phoneNumber ? UserService.memoryProfiles.get(phoneNumber) : null) ||
-        UserService.memoryProfiles.get('default') || {};
+        (phoneNumber ? UserService.memoryProfiles.get(phoneNumber) : null) || {};
 
       updated = {
         id: userId,
@@ -122,7 +123,6 @@ export class UserService {
 
     if (updated) {
       UserService.memoryProfiles.set(userId, updated);
-      UserService.memoryProfiles.set('default', updated);
       if (updated.phoneNumber) {
         UserService.memoryProfiles.set(updated.phoneNumber, updated);
       }
@@ -151,5 +151,64 @@ export class UserService {
       logger.warn(`Failed saving customer FCM token for ${userId}: ${(e as Error)?.message}`);
     }
     return { updated: true };
+  }
+
+  async deleteAccount(userId: string, phoneNumber?: string) {
+    UserService.loadFromFile();
+
+    let resolvedUserId = userId;
+    let resolvedPhone = phoneNumber;
+    let ordersDeleted = 0;
+    let addressesDeleted = 0;
+
+    try {
+      const dbResult = await this.userRepo.deleteAccountPermanently(userId, phoneNumber);
+      resolvedUserId = dbResult.deletedUserId;
+      resolvedPhone = dbResult.deletedPhone || phoneNumber;
+      ordersDeleted = dbResult.ordersDeleted;
+      addressesDeleted = dbResult.addressesDeleted;
+      logger.info(
+        `Account permanently deleted from PostgreSQL for user ${resolvedUserId} (orders: ${ordersDeleted}, addresses: ${addressesDeleted})`,
+      );
+    } catch (e) {
+      logger.warn(`PostgreSQL deleteAccount fallback for ${userId}: ${(e as any)?.message || e}`);
+      throw e;
+    } finally {
+      // Always wipe profile disk/memory cache & fallback stores for this user
+      const keysToClear = [userId, resolvedUserId, phoneNumber, resolvedPhone]
+        .filter((k): k is string => Boolean(k && k.trim().length > 0));
+
+      let profileChanged = false;
+      for (const key of keysToClear) {
+        if (UserService.memoryProfiles.delete(key)) {
+          profileChanged = true;
+        }
+      }
+
+      const defaultProfile = UserService.memoryProfiles.get('default');
+      if (
+        defaultProfile &&
+        (keysToClear.includes(defaultProfile.id) ||
+          (defaultProfile.phoneNumber && keysToClear.includes(defaultProfile.phoneNumber)))
+      ) {
+        UserService.memoryProfiles.delete('default');
+        profileChanged = true;
+      }
+
+      if (profileChanged) {
+        UserService.saveToFile();
+      }
+
+      AddressService.clearUserCache(keysToClear);
+      CartService.clearUserCache(keysToClear);
+      OrderService.clearUserCache(keysToClear);
+    }
+
+    return {
+      deleted: true,
+      userId: resolvedUserId,
+      ordersDeleted,
+      addressesDeleted,
+    };
   }
 }

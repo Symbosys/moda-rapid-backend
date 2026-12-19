@@ -15,5 +15,7 @@ router.put('/profile', validateRequest({ body: UpdateUserProfileSchema }), async
 router.put('/profile/update', validateRequest({ body: UpdateUserProfileSchema }), asyncHandler(controller.updateProfile));
 router.patch('/fcm-token', validateRequest({ body: UpdateUserFcmTokenSchema }), asyncHandler(controller.saveFcmToken));
 router.post('/fcm-token', validateRequest({ body: UpdateUserFcmTokenSchema }), asyncHandler(controller.saveFcmToken));
+router.delete('/account', asyncHandler(controller.deleteAccount));
+router.delete('/profile', asyncHandler(controller.deleteAccount));
 
 export const userRoutes = router;

@@ -52,4 +52,103 @@ export class UserRepository {
       },
     });
   }
+
+  async deleteAccountPermanently(
+    userId: string,
+    phoneNumber?: string,
+  ): Promise<{
+    deleted: boolean;
+    deletedUserId: string;
+    deletedPhone?: string;
+    ordersDeleted: number;
+    addressesDeleted: number;
+  }> {
+    const existing = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { id: userId },
+          ...(phoneNumber ? [{ phoneNumber }] : []),
+        ],
+      },
+      select: { id: true, phoneNumber: true },
+    });
+
+    if (!existing) {
+      // Still clean up any stray OTP sessions tied to this phone number or ID
+      await prisma.otpSession.deleteMany({
+        where: {
+          OR: [
+            { userId },
+            ...(phoneNumber ? [{ phoneNumber }] : []),
+          ],
+        },
+      });
+      return {
+        deleted: true,
+        deletedUserId: userId,
+        deletedPhone: phoneNumber,
+        ordersDeleted: 0,
+        addressesDeleted: 0,
+      };
+    }
+
+    const targetUserId = existing.id;
+    const targetPhone = existing.phoneNumber;
+
+    const counts = await prisma.$transaction(async (tx) => {
+      // 1. Delete orders first (Order references User & Address without onDelete: Cascade;
+      //    OrderItem, Payment, OrderAssignment, and OrderRejection cascade from Order).
+      const ordersRes = await tx.order.deleteMany({
+        where: { userId: targetUserId },
+      });
+
+      // 2. Delete user addresses
+      const addressesRes = await tx.address.deleteMany({
+        where: { userId: targetUserId },
+      });
+
+      // 3. Delete cart (CartItem cascades from Cart)
+      await tx.cart.deleteMany({
+        where: { userId: targetUserId },
+      });
+
+      // 4. Delete wishlist items
+      await tx.wishlist.deleteMany({
+        where: { userId: targetUserId },
+      });
+
+      // 5. Delete notifications
+      await tx.notification.deleteMany({
+        where: { userId: targetUserId },
+      });
+
+      // 6. Delete all OTP sessions by userId or phone number
+      await tx.otpSession.deleteMany({
+        where: {
+          OR: [
+            { userId: targetUserId },
+            ...(targetPhone ? [{ phoneNumber: targetPhone }] : []),
+          ],
+        },
+      });
+
+      // 7. Finally delete the User record itself so future logins create a brand-new user
+      await tx.user.delete({
+        where: { id: targetUserId },
+      });
+
+      return {
+        ordersDeleted: ordersRes.count,
+        addressesDeleted: addressesRes.count,
+      };
+    });
+
+    return {
+      deleted: true,
+      deletedUserId: targetUserId,
+      deletedPhone: targetPhone,
+      ordersDeleted: counts.ordersDeleted,
+      addressesDeleted: counts.addressesDeleted,
+    };
+  }
 }

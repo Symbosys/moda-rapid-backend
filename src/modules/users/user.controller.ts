@@ -27,4 +27,16 @@ export class UserController {
     const result = await this.userService.saveFcmToken(userId, req.body.fcmToken);
     ApiResponse.success(res, result, 'FCM token saved successfully', HttpStatus.OK);
   };
+
+  deleteAccount = async (req: Request, res: Response): Promise<void> => {
+    const userId = req.user!.userId;
+    const phoneNumber = (req.user as any)?.phoneNumber;
+    const result = await this.userService.deleteAccount(userId, phoneNumber);
+    ApiResponse.success(
+      res,
+      result,
+      'Your account and all associated data have been permanently deleted',
+      HttpStatus.OK,
+    );
+  };
 }

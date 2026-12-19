@@ -394,4 +394,12 @@ export class CartService {
     CartService.localSessionCarts.set(userId, state);
     return state;
   }
+
+  static clearUserCache(userIds: string[]): void {
+    for (const id of userIds) {
+      if (id) {
+        CartService.localSessionCarts.delete(id);
+      }
+    }
+  }
 }

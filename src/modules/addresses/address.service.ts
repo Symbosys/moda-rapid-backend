@@ -210,4 +210,17 @@ export class AddressService {
     const item = updatedList.find((a: any) => a.id === addressId);
     return item || { id: addressId, isDefault: true };
   }
+
+  static clearUserCache(userIds: string[]): void {
+    AddressService.loadFromFile();
+    let changed = false;
+    for (const id of userIds) {
+      if (id && AddressService.memoryAddresses.delete(id)) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      AddressService.saveToFile();
+    }
+  }
 }

@@ -864,4 +864,12 @@ export class OrderService {
 
     return updated;
   }
+
+  static clearUserCache(userIds: string[]): void {
+    for (const id of userIds) {
+      if (id) {
+        OrderService.localOrders.delete(id);
+      }
+    }
+  }
 }
