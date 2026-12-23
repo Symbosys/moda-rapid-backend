@@ -69,7 +69,7 @@
     },
     {
       "id": "de08266a-4177-4ead-9a0d-3c422c1dbbf1",
-      "tag": "Home",
+      "tag": "HOME",
       "houseNo": "F/193",
       "area": "Harmu Housing Colony, Delatoli, Ranchi, Jharkhand 834002, India, Delatoli",
       "landmark": "",
@@ -78,6 +78,19 @@
       "contactPhone": "+91 98765 43210",
       "latitude": 28.5584,
       "longitude": 77.2023,
+      "isDefault": false
+    },
+    {
+      "id": "4073f308-9acf-477d-a283-d1c9c922e5c5",
+      "tag": "Home",
+      "houseNo": "F/193, Harmu Housing Colony, Delatoli, Ranchi, Jharkhand 834002, India",
+      "area": "Delatoli",
+      "landmark": "Auto-detected via GPS",
+      "city": "Ranchi",
+      "pincode": "834002",
+      "contactPhone": "+919334804356",
+      "latitude": 23.3573943,
+      "longitude": 85.3113903,
       "isDefault": true
     }
   ],

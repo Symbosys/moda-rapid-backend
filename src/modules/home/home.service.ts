@@ -53,14 +53,27 @@ export class HomeService {
 
   async getHomeFeed(lat = 28.5584, lng = 77.2023) {
     const banners = this.getBanners();
-    const quickCategories = await this.categoryService.getQuickCategories();
-    const trendingProducts = await this.productService.getProducts({ trending: true, page: 1, limit: 10 });
-    const nearbyShops = await this.storeService.getNearbyStores({ lat, lng, radius: 8, type: 'boutique' });
-    const brandStores = await this.storeService.getBrandStores(lat, lng);
+    // Run independent home queries in parallel for ~3-4x faster response time
+    const [quickCategories, trendingProducts, nearbyShops, brandStores] =
+      await Promise.all([
+        this.categoryService.getQuickCategories(),
+        this.productService.getProducts({ trending: true, page: 1, limit: 10 }),
+        this.storeService.getNearbyStores({
+          lat,
+          lng,
+          radius: 8,
+          type: 'boutique',
+          strictRadius: false,
+        }),
+        this.storeService.getBrandStores(lat, lng),
+      ]);
+
+    const currentLocationName =
+      nearbyShops[0]?.city || brandStores[0]?.city || '';
 
     return {
       deliverySla: '30-Minute Delivery',
-      currentLocationName: 'Green Park, New Delhi',
+      currentLocationName,
       banners,
       quickCategories,
       trendingProducts,

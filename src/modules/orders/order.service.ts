@@ -12,6 +12,7 @@ import { BadRequestError, NotFoundError } from '../../common/errors/app-error';
 import { CryptoUtil } from '../../common/utils/crypto';
 import { PushNotificationService } from '../../common/services/push-notification.service';
 import { TrackingGateway } from '../tracking/tracking.gateway';
+import { DispatchService } from '../delivery/dispatch.service';
 import { AddressTag, OrderStatusEnum, PaymentMethodType } from '@prisma/client';
 
 export interface OrderClientModel {
@@ -479,45 +480,96 @@ export class OrderService {
           logger.info(
             `Order '${orderId}' persisted for '${storeRecord.name}' (pickupOtp: ${pickupOtp}, deliveryOtp: ${deliveryOtp})`
           );
-          orderData = this.mapToClientModel(persisted);
 
-          TrackingGateway.emitStoreOrderEvent(storeRecord.id, {
-            orderId,
-            status: 'ORDER_PLACED',
-            type: 'NEW_ORDER',
-          });
+          // Single fast lookup for store owner + auto-accept preference
+          const ownerVendor = storeRecord.vendorId
+            ? await prisma.vendor.findUnique({
+                where: { id: storeRecord.vendorId },
+                select: { id: true, isAutoAcceptOrders: true },
+              })
+            : await prisma.vendor.findFirst({
+                where: { storeId: storeRecord.id },
+                select: { id: true, isAutoAcceptOrders: true },
+              });
 
-          // Notify store owner in Vendor App (DB + High-Priority Ring Push)
-          const vendorId =
-            storeRecord.vendorId ||
-            (await prisma.vendor.findFirst({ where: { storeId: storeRecord.id }, select: { id: true } }))?.id;
-          if (vendorId) {
-            const vendorTitle = 'New Order Received!';
-            const vendorMessage = `Order #${orderId} for ₹${Math.round(cart.totalAmount)} (${orderItemsPayload.length} item${orderItemsPayload.length > 1 ? 's' : ''}) received for ${storeRecord.name}.`;
-            await this.vendorNotificationService.createNotification({
-              vendorId,
-              title: vendorTitle,
-              message: vendorMessage,
-              type: 'order',
-              orderId,
+          const shouldAutoAccept = Boolean(ownerVendor?.isAutoAcceptOrders);
+          if (shouldAutoAccept) {
+            await prisma.order.update({
+              where: { id: orderId },
+              data: { orderStatus: 'ORDER_ACCEPTED' },
             });
-            await PushNotificationService.sendToVendor({
-              vendorId,
-              title: vendorTitle,
-              body: vendorMessage,
-              orderId,
-              type: 'NEW_ORDER',
-            });
+            persisted.orderStatus = 'ORDER_ACCEPTED';
           }
 
-          // Save & push confirmation alert to Customer
-          await PushNotificationService.sendToCustomer({
-            userId,
-            title: 'Order Placed! 🎉',
-            body: `Your order #${orderId} has been sent to ${storeRecord.name}.`,
+          orderData = this.mapToClientModel(persisted);
+
+          // Send rich socket payload immediately so vendor UI updates with zero extra API round-trip
+          TrackingGateway.emitStoreOrderEvent(storeRecord.id, {
             orderId,
-            status: 'ORDER_PLACED',
-            type: 'ORDER',
+            status: shouldAutoAccept ? 'ORDER_ACCEPTED' : 'ORDER_PLACED',
+            type: 'NEW_ORDER',
+            storeName: storeRecord.name,
+            totalAmount: Math.round(cart.totalAmount),
+            itemCount: orderItemsPayload.length,
+            paymentMethod: paymentMethodEnum,
+            autoAccepted: shouldAutoAccept,
+            itemsPreview: orderItemsPayload.slice(0, 3).map((item) => ({
+              productName: item.productName,
+              quantity: item.quantity,
+            })),
+          });
+
+          if (shouldAutoAccept) {
+            TrackingGateway.emitOrderStatusUpdate(orderId, 'ORDER_ACCEPTED', 2);
+            DispatchService.enqueueOrderDispatch(orderId);
+          }
+
+          // Fire DB notifications & FCM pushes in parallel without blocking checkout HTTP response
+          const vendorId = ownerVendor?.id;
+          const vendorTitle = shouldAutoAccept
+            ? 'New Order Auto-Accepted!'
+            : 'New Order Received!';
+          const vendorMessage = `Order #${orderId} for ₹${Math.round(cart.totalAmount)} (${orderItemsPayload.length} item${orderItemsPayload.length > 1 ? 's' : ''}) received for ${storeRecord.name}.`;
+          const customerTitle = shouldAutoAccept
+            ? 'Order Confirmed! 🛍️'
+            : 'Order Placed! 🎉';
+          const customerBody = shouldAutoAccept
+            ? `${storeRecord.name} auto-accepted your order #${orderId}. Assigning a nearby rider!`
+            : `Your order #${orderId} has been sent to ${storeRecord.name}.`;
+          const customerStatus = shouldAutoAccept ? 'ORDER_ACCEPTED' : 'ORDER_PLACED';
+
+          setImmediate(() => {
+            const tasks: Promise<unknown>[] = [
+              PushNotificationService.sendToCustomer({
+                userId,
+                title: customerTitle,
+                body: customerBody,
+                orderId,
+                status: customerStatus,
+                type: 'ORDER',
+              }),
+            ];
+
+            if (vendorId) {
+              tasks.push(
+                this.vendorNotificationService.createNotification({
+                  vendorId,
+                  title: vendorTitle,
+                  message: vendorMessage,
+                  type: 'order',
+                  orderId,
+                }),
+                PushNotificationService.sendToVendor({
+                  vendorId,
+                  title: vendorTitle,
+                  body: vendorMessage,
+                  orderId,
+                  type: 'NEW_ORDER',
+                })
+              );
+            }
+
+            void Promise.allSettled(tasks);
           });
         }
       }

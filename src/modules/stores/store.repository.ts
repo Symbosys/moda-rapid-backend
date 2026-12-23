@@ -2,8 +2,10 @@ import { prisma } from '../../config/database';
 import { Store } from '@prisma/client';
 
 export type StoreWithCategorySummary = Store & {
+  _count: {
+    products: number;
+  };
   products: {
-    id: string;
     category: {
       name: string;
       parent: { name: string } | null;
@@ -74,10 +76,15 @@ export class StoreRepository {
           : {}),
       },
       include: {
+        _count: {
+          select: {
+            products: { where: { isActive: true } },
+          },
+        },
         products: {
           where: { isActive: true },
+          distinct: ['categoryId'],
           select: {
-            id: true,
             category: {
               select: {
                 name: true,
@@ -89,7 +96,7 @@ export class StoreRepository {
           },
         },
       },
-      orderBy: { rating: 'desc' },
+      orderBy: [{ isOpen: 'desc' }, { rating: 'desc' }],
     });
   }
 
