@@ -79,6 +79,16 @@ import {
   createPackingProductSchema,
   packingIdParamSchema,
 } from './modules/packing/packing.validator';
+import { AdminSettingsController } from './modules/settings/settings.controller';
+import { upsertSettingSchema } from './modules/settings/settings.validator';
+import { AdminLegalController } from './modules/legal/legal.controller';
+import { upsertLegalDocSchema } from './modules/legal/legal.validator';
+import { AdminSupportController } from './modules/support/support.controller';
+import {
+  replySupportSchema,
+  supportSessionIdParamSchema,
+  updateSupportStatusSchema,
+} from './modules/support/support.validator';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -100,6 +110,9 @@ const subscriptionsController = new AdminSubscriptionsController();
 const offersController = new AdminOffersController();
 const adsController = new AdminAdvertisementsController();
 const packingController = new AdminPackingController();
+const settingsController = new AdminSettingsController();
+const legalController = new AdminLegalController();
+const supportController = new AdminSupportController();
 
 // Admin Auth
 router.post('/auth/login', validateRequest({ body: adminLoginSchema }), controller.login);
@@ -535,6 +548,65 @@ router.get(
   requireAdmin,
   requireAdminPermission('products'),
   packingController.listOrders
+);
+
+// Settings
+router.get(
+  '/settings',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('settings'),
+  settingsController.listSettings
+);
+router.post(
+  '/settings',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('settings'),
+  validateRequest({ body: upsertSettingSchema }),
+  settingsController.upsertSetting
+);
+
+// Legal Pages
+router.get(
+  '/legal-documents',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  legalController.listDocuments
+);
+router.put(
+  '/legal-documents',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ body: upsertLegalDocSchema }),
+  legalController.upsertDocument
+);
+
+// Support Desk
+router.get(
+  '/support/sessions',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('support'),
+  supportController.listSessions
+);
+router.post(
+  '/support/sessions/:id/reply',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('support'),
+  validateRequest({ params: supportSessionIdParamSchema, body: replySupportSchema }),
+  supportController.replyToSession
+);
+router.patch(
+  '/support/sessions/:id/status',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('support'),
+  validateRequest({ params: supportSessionIdParamSchema, body: updateSupportStatusSchema }),
+  supportController.updateStatus
 );
 
 export const adminRoutes = router;

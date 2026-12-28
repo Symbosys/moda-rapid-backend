@@ -124,3 +124,52 @@ model PackingBagOrder {
   @@index([productId])
   @@map("packing_bag_orders")
 }
+
+model AdminSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique @db.VarChar(100)
+  value     String   @db.VarChar(500)
+  updatedAt DateTime @updatedAt
+
+  @@map("admin_settings")
+}
+
+model LegalDocument {
+  id          String   @id @default(cuid())
+  type        String   @unique @db.VarChar(60)
+  title       String   @db.VarChar(200)
+  content     String   @db.Text
+  isPublished Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+
+  @@map("legal_documents")
+}
+
+model SupportSession {
+  id          String                  @id @default(cuid())
+  ticketCode  String                  @unique @db.VarChar(40)
+  actorType   String                  @default("CUSTOMER") @db.VarChar(30)
+  actorName   String                  @db.VarChar(120)
+  subject     String                  @db.VarChar(255)
+  orderNumber String?                 @db.VarChar(60)
+  status      String                  @default("OPEN") @db.VarChar(30)
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  messages    SupportSessionMessage[]
+
+  @@index([status, actorType])
+  @@map("support_sessions")
+}
+
+model SupportSessionMessage {
+  id        String         @id @default(cuid())
+  sessionId String
+  sender    String         @default("USER") @db.VarChar(20)
+  text      String         @db.Text
+  createdAt DateTime       @default(now())
+
+  session   SupportSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("support_session_messages")
+}
