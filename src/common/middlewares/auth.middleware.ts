@@ -39,6 +39,43 @@ export const requireDeliveryPartner = (req: Request, res: Response, next: NextFu
   next();
 };
 
+export const requireAdmin = (req: Request, res: Response, next: NextFunction): void => {
+  if (!req.user) {
+    throw new UnauthorizedError('Authentication required');
+  }
+  if (req.user.role !== 'ADMIN' && req.user.role !== 'SUB_ADMIN') {
+    throw new ForbiddenError('Admin access required');
+  }
+  next();
+};
+
+export const requireSuperAdmin = (req: Request, res: Response, next: NextFunction): void => {
+  if (!req.user) {
+    throw new UnauthorizedError('Authentication required');
+  }
+  if (req.user.role !== 'ADMIN') {
+    throw new ForbiddenError('Super Admin role required');
+  }
+  next();
+};
+
+export const requireAdminPermission = (permission: string) => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+    if (req.user.role === 'ADMIN') {
+      next();
+      return;
+    }
+    if (req.user.role === 'SUB_ADMIN' && req.user.permissions?.includes(permission)) {
+      next();
+      return;
+    }
+    throw new ForbiddenError(`Missing required permission: ${permission}`);
+  };
+};
+
 export const optionalAuthenticate = (req: Request, res: Response, next: NextFunction): void => {
   const authHeader = req.headers.authorization;
 

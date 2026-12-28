@@ -1,0 +1,21 @@
+enum AdminRole {
+  ADMIN
+  SUB_ADMIN
+}
+
+model Admin {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  mobile       String?
+  passwordHash String
+  role         AdminRole @default(SUB_ADMIN)
+  permissions  String[]  @default(["dashboard"])
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([role, isActive])
+  @@map("admins")
+}

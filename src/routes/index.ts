@@ -19,6 +19,7 @@ import { notificationRoutes } from '../modules/notifications/notification.routes
 import { supportRoutes } from '../modules/support/support.routes';
 import { vendorRoutes } from '../modules/vendor/vendor.routes';
 import { deliveryRoutes } from '../modules/delivery/delivery.routes';
+import { adminRoutes } from '../modules/admin/admin.routes';
 
 const router = Router();
 
@@ -58,5 +59,8 @@ router.use('/vendor', vendorRoutes);
 
 // Delivery Partner Module (Multi-Module Subsystem)
 router.use('/delivery', deliveryRoutes);
+
+// Admin Portal Module (RBAC Subsystem)
+router.use('/admin', adminRoutes);
 
 export const apiRouter = router;

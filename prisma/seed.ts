@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import dotenv from 'dotenv';
+import { CryptoUtil } from '../src/common/utils/crypto';
 
 dotenv.config();
 
@@ -339,6 +340,38 @@ async function seed() {
   });
 
   console.log('✅ ModarApp Database Seed Completed Successfully!');
+
+  // 7. Seed Default Super Admin
+  console.log('🛡️ Seeding Default Super Admin...');
+  await prisma.admin.upsert({
+    where: { email: 'admin@modarappid.com' },
+    update: {},
+    create: {
+      name: 'Super Admin',
+      email: 'admin@modarappid.com',
+      mobile: '+919835000001',
+      passwordHash: CryptoUtil.hashPassword('admin123'),
+      role: 'ADMIN',
+      permissions: [
+        'dashboard',
+        'users',
+        'vendors',
+        'delivery-partners',
+        'orders',
+        'payments',
+        'products',
+        'categories',
+        'sub-categories',
+        'reviews',
+        'notifications',
+        'settings',
+        'admin-management',
+        'logs',
+        'support',
+      ],
+      isActive: true,
+    },
+  });
 }
 
 seed()
