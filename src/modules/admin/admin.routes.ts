@@ -1,10 +1,12 @@
 import { Router } from 'express';
+import multer from 'multer';
 import {
   authenticate,
   requireAdmin,
   requireAdminPermission,
   requireSuperAdmin,
 } from '../../common/middlewares/auth.middleware';
+import { asyncHandler } from '../../common/utils/async-handler';
 import { validateRequest } from '../../common/middlewares/validate.middleware';
 import { AdminController } from './admin.controller';
 import {
@@ -32,6 +34,56 @@ import {
 } from './modules/vendors/vendors.validator';
 import { AdminOrdersController } from './modules/orders/orders.controller';
 import { listOrdersQuerySchema, orderIdParamSchema } from './modules/orders/orders.validator';
+import { AdminCategoriesController } from './modules/categories/categories.controller';
+import {
+  categoryIdParamSchema,
+  createCategorySchema,
+  updateCategorySchema,
+} from './modules/categories/categories.validator';
+import { AdminProductsController } from './modules/products/products.controller';
+import {
+  createAdminProductSchema,
+  productIdParamSchema,
+  updateAdminProductSchema,
+} from './modules/products/products.validator';
+import { AdminUploadController } from './modules/upload/upload.controller';
+import { AdminDeliveryController } from './modules/delivery/delivery.controller';
+import {
+  createGigSchema,
+  deliveryPartnerIdParamSchema,
+  slotIdParamSchema,
+  updateDeliveryStatusSchema,
+  updateGigSlotSchema,
+} from './modules/delivery/delivery.validator';
+import { AdminPaymentsController } from './modules/payments/payments.controller';
+import { AdminSubscriptionsController } from './modules/subscriptions/subscriptions.controller';
+import {
+  createSubscriptionPlanSchema,
+  subscriptionIdParamSchema,
+  updateSubscriptionPlanSchema,
+} from './modules/subscriptions/subscriptions.validator';
+import { AdminOffersController } from './modules/offers/offers.controller';
+import {
+  createOfferSchema,
+  offerIdParamSchema,
+  updateOfferSchema,
+} from './modules/offers/offers.validator';
+import { AdminAdvertisementsController } from './modules/advertisements/advertisements.controller';
+import {
+  advertisementIdParamSchema,
+  createAdvertisementSchema,
+  updateAdvertisementSchema,
+} from './modules/advertisements/advertisements.validator';
+import { AdminPackingController } from './modules/packing/packing.controller';
+import {
+  createPackingProductSchema,
+  packingIdParamSchema,
+} from './modules/packing/packing.validator';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 const router = Router();
 const controller = new AdminController();
@@ -39,6 +91,15 @@ const dashboardController = new AdminDashboardController();
 const usersController = new AdminUsersController();
 const vendorsController = new AdminVendorsController();
 const ordersController = new AdminOrdersController();
+const categoriesController = new AdminCategoriesController();
+const productsController = new AdminProductsController();
+const uploadController = new AdminUploadController();
+const deliveryController = new AdminDeliveryController();
+const paymentsController = new AdminPaymentsController();
+const subscriptionsController = new AdminSubscriptionsController();
+const offersController = new AdminOffersController();
+const adsController = new AdminAdvertisementsController();
+const packingController = new AdminPackingController();
 
 // Admin Auth
 router.post('/auth/login', validateRequest({ body: adminLoginSchema }), controller.login);
@@ -191,6 +252,289 @@ router.get(
   requireAdminPermission('orders'),
   validateRequest({ params: orderIdParamSchema }),
   ordersController.getOrderById
+);
+
+// Categories & Sub-Categories
+router.get(
+  '/categories',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('categories'),
+  categoriesController.listCategories
+);
+router.post(
+  '/categories',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('categories'),
+  validateRequest({ body: createCategorySchema }),
+  categoriesController.createCategory
+);
+router.patch(
+  '/categories/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('categories'),
+  validateRequest({ params: categoryIdParamSchema, body: updateCategorySchema }),
+  categoriesController.updateCategory
+);
+router.get(
+  '/sub-categories',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('categories'),
+  categoriesController.listSubCategories
+);
+router.post(
+  '/sub-categories',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('categories'),
+  validateRequest({ body: createCategorySchema }),
+  categoriesController.createCategory
+);
+router.patch(
+  '/sub-categories/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('categories'),
+  validateRequest({ params: categoryIdParamSchema, body: updateCategorySchema }),
+  categoriesController.updateCategory
+);
+
+// Products & Multi-Image Upload
+router.get(
+  '/products',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  productsController.listProducts
+);
+router.post(
+  '/products',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  validateRequest({ body: createAdminProductSchema }),
+  productsController.createProduct
+);
+router.patch(
+  '/products/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  validateRequest({ params: productIdParamSchema, body: updateAdminProductSchema }),
+  productsController.updateProduct
+);
+router.post(
+  '/upload/multiple',
+  authenticate,
+  requireAdmin,
+  upload.array('files', 6),
+  asyncHandler(uploadController.uploadMultiple)
+);
+
+// Delivery Partners & Gigs
+router.get(
+  '/delivery-partners',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  deliveryController.listPartners
+);
+router.get(
+  '/delivery-partners/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  validateRequest({ params: deliveryPartnerIdParamSchema }),
+  deliveryController.getPartnerById
+);
+router.patch(
+  '/delivery-partners/:id/status',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  validateRequest({ params: deliveryPartnerIdParamSchema, body: updateDeliveryStatusSchema }),
+  deliveryController.updatePartnerStatus
+);
+router.get(
+  '/delivery-gigs',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  deliveryController.listGigs
+);
+router.post(
+  '/delivery-gigs',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  validateRequest({ body: createGigSchema }),
+  deliveryController.createGig
+);
+router.patch(
+  '/delivery-gigs/slots/:slotId',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  validateRequest({ params: slotIdParamSchema, body: updateGigSlotSchema }),
+  deliveryController.updateGigSlot
+);
+router.delete(
+  '/delivery-gigs/slots/:slotId',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('delivery-partners'),
+  validateRequest({ params: slotIdParamSchema }),
+  deliveryController.deleteGigSlot
+);
+
+// Payments Dashboard
+router.get(
+  '/payments/dashboard',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('payments'),
+  paymentsController.getDashboard
+);
+
+// Subscriptions
+router.get(
+  '/subscriptions',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('vendors'),
+  subscriptionsController.listPlans
+);
+router.post(
+  '/subscriptions',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('vendors'),
+  validateRequest({ body: createSubscriptionPlanSchema }),
+  subscriptionsController.createPlan
+);
+router.patch(
+  '/subscriptions/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('vendors'),
+  validateRequest({ params: subscriptionIdParamSchema, body: updateSubscriptionPlanSchema }),
+  subscriptionsController.updatePlan
+);
+router.delete(
+  '/subscriptions/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('vendors'),
+  validateRequest({ params: subscriptionIdParamSchema }),
+  subscriptionsController.deletePlan
+);
+router.get(
+  '/vendor-subscriptions',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('vendors'),
+  subscriptionsController.listVendorSubscriptions
+);
+
+// Offers & Coupons
+router.get(
+  '/offers',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  offersController.listOffers
+);
+router.post(
+  '/offers',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ body: createOfferSchema }),
+  offersController.createOffer
+);
+router.patch(
+  '/offers/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ params: offerIdParamSchema, body: updateOfferSchema }),
+  offersController.updateOffer
+);
+router.delete(
+  '/offers/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ params: offerIdParamSchema }),
+  offersController.deleteOffer
+);
+
+// Advertisements / Banners
+router.get(
+  '/advertisements',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  adsController.listAds
+);
+router.post(
+  '/advertisements',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ body: createAdvertisementSchema }),
+  adsController.createAd
+);
+router.patch(
+  '/advertisements/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ params: advertisementIdParamSchema, body: updateAdvertisementSchema }),
+  adsController.updateAd
+);
+router.delete(
+  '/advertisements/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('dashboard'),
+  validateRequest({ params: advertisementIdParamSchema }),
+  adsController.deleteAd
+);
+
+// Packing Bags
+router.get(
+  '/packing-bags/products',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  packingController.listProducts
+);
+router.post(
+  '/packing-bags/products',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  validateRequest({ body: createPackingProductSchema }),
+  packingController.createProduct
+);
+router.delete(
+  '/packing-bags/products/:id',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  validateRequest({ params: packingIdParamSchema }),
+  packingController.deleteProduct
+);
+router.get(
+  '/packing-bags/orders',
+  authenticate,
+  requireAdmin,
+  requireAdminPermission('products'),
+  packingController.listOrders
 );
 
 export const adminRoutes = router;

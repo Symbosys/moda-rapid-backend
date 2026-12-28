@@ -19,3 +19,108 @@ model Admin {
   @@index([role, isActive])
   @@map("admins")
 }
+
+model DeliveryGig {
+  id        String            @id @default(cuid())
+  date      String            @unique @db.VarChar(20)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  slots     DeliveryGigSlot[]
+
+  @@map("delivery_gigs")
+}
+
+model DeliveryGigSlot {
+  id            String      @id @default(cuid())
+  gigId         String
+  startTime     String      @db.VarChar(10)
+  endTime       String      @db.VarChar(10)
+  hourlyRate    Decimal     @db.Decimal(10, 2)
+  totalCapacity Int         @default(10)
+  bookedCount   Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  gig           DeliveryGig @relation(fields: [gigId], references: [id], onDelete: Cascade)
+
+  @@index([gigId])
+  @@map("delivery_gig_slots")
+}
+
+model SubscriptionPlan {
+  id            String               @id @default(cuid())
+  name          String               @db.VarChar(120)
+  type          String               @default("MONTHLY") @db.VarChar(20)
+  price         Decimal              @db.Decimal(10, 2)
+  description   String               @default("") @db.VarChar(400)
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  subscriptions VendorSubscription[]
+
+  @@map("subscription_plans")
+}
+
+model VendorSubscription {
+  id         String           @id @default(cuid())
+  planId     String
+  vendorName String           @db.VarChar(150)
+  ownerName  String           @db.VarChar(120)
+  amount     Decimal          @db.Decimal(10, 2)
+  startDate  String           @db.VarChar(20)
+  endDate    String           @db.VarChar(20)
+  status     String           @default("ACTIVE") @db.VarChar(30)
+  createdAt  DateTime         @default(now())
+
+  plan       SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@map("vendor_subscriptions")
+}
+
+model Advertisement {
+  id           String   @id @default(cuid())
+  title        String   @db.VarChar(150)
+  description  String   @db.VarChar(400)
+  link         String   @default("") @db.VarChar(300)
+  imageUrl     String?  @db.VarChar(500)
+  displayOrder Int      @default(1)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("advertisements")
+}
+
+model PackingBagProduct {
+  id            String            @id @default(cuid())
+  title         String            @db.VarChar(200)
+  price         Decimal           @db.Decimal(10, 2)
+  stockQuantity Int               @default(0)
+  minOrderQty   Int               @default(1)
+  material      String            @default("Recycled Kraft Paper") @db.VarChar(100)
+  images        String[]          @default([])
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  orders        PackingBagOrder[]
+
+  @@map("packing_bag_products")
+}
+
+model PackingBagOrder {
+  id           String            @id @default(cuid())
+  orderNumber  String            @unique @db.VarChar(50)
+  productId    String
+  vendorName   String            @db.VarChar(150)
+  productTitle String            @db.VarChar(200)
+  quantity     Int
+  totalAmount  Decimal           @db.Decimal(10, 2)
+  status       String            @default("PENDING") @db.VarChar(30)
+  createdAt    DateTime          @default(now())
+
+  product      PackingBagProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("packing_bag_orders")
+}
